@@ -43,10 +43,14 @@ const setup = () => {
   const kb = openKnowledgeStore(knowledgeDbPath);
   for (const hash of [QQ_FILE, IN_STORE, GONE, NOWHERE]) {
     upsertImage(kb, aiImage(hash));
-    recordSighting(kb, { hash, groupId: "1001", rowId: `${hash}-1`, sentAt: NOW - 600, speaker: "Alice", groupName: "画图群" });
+    recordSighting(kb, { hash, groupId: "1001", rowId: `${hash}-1`, sentAt: NOW - 600, speaker: "Alice", speakerUin: "111", groupName: "画图群" });
   }
-  // IN_STORE was reposted in a second group: it should come before QQ_FILE.
-  recordSighting(kb, { hash: IN_STORE, groupId: "2002", rowId: "repost", sentAt: NOW - 300, speaker: "Bob", groupName: "闲聊群" });
+  // Bob reposted IN_STORE; Alice only posted QQ_FILE to two more groups
+  // herself. More postings, one person: IN_STORE should still come first.
+  recordSighting(kb, { hash: IN_STORE, groupId: "2002", rowId: "repost", sentAt: NOW - 300, speaker: "Bob", speakerUin: "222", groupName: "闲聊群" });
+  for (const groupId of ["2002", "3003"]) {
+    recordSighting(kb, { hash: QQ_FILE, groupId, rowId: `self-${groupId}`, sentAt: NOW - 500, speaker: "Alice", speakerUin: "111", groupName: "别的群" });
+  }
   kb.close();
 
   const db = messageStore.openStore(path.join(root, "messages.db"));
@@ -70,8 +74,8 @@ test("好图 keeps AI pictures QQ has evicted when 画廊's copy can show them",
 
   const briefing = buildBriefing({ db, knowledgeDbPath, watchlist: [], nowUnix: NOW, pictureSource });
   assert.deepEqual(
-    briefing.images.map((image) => [image.hash, image.hasFile, image.sightings]),
-    [[IN_STORE, false, 2], [QQ_FILE, true, 1]],
+    briefing.images.map((image) => [image.hash, image.hasFile, image.sightings, image.posters]),
+    [[IN_STORE, false, 2, 2], [QQ_FILE, true, 3, 1]],
   );
   db.close();
 });

@@ -97,8 +97,8 @@ const crossGroupHighlights = (groups) => {
 };
 
 // AI images seen in the window, most-asked-about first ("求tag"/"看看原图"
-// asks are the clearest sign people liked a picture), then the most reposted,
-// then newest. `pictureSource(hash)` says where the page can show it from:
+// asks are the clearest sign people liked a picture), then the one most
+// people posted, then newest. `pictureSource(hash)` says where the page can show it from:
 // "qq" (QQ's own cache file), "store" (the copy 画廊 keeps or fetches), or
 // null for a picture nobody can see any more, which is left out.
 const popularImages = (knowledgeDbPath, fromUnix, toUnix, pictureSource = () => "qq") => {
@@ -111,14 +111,17 @@ const popularImages = (knowledgeDbPath, fromUnix, toUnix, pictureSource = () => 
       SELECT s.hash, s.group_id AS groupId, s.group_name AS groupName, s.speaker, MIN(s.sent_at) AS sentAt,
              i.width, i.height, i.checkpoint,
              (SELECT COUNT(*) FROM prompt_requests p WHERE p.image_hash = s.hash) AS asks,
-             (SELECT COUNT(*) FROM sightings s2 WHERE s2.hash = s.hash) AS sightings
+             (SELECT COUNT(*) FROM sightings s2 WHERE s2.hash = s.hash) AS sightings,
+             -- People, not postings: most AI pictures seen twice are one
+             -- person posting their own picture to several groups.
+             (SELECT COUNT(DISTINCT s3.speaker_uin) FROM sightings s3 WHERE s3.hash = s.hash) AS posters
       FROM sightings s JOIN images i ON i.hash = s.hash
       WHERE s.sent_at >= ? AND s.sent_at < ?
       GROUP BY s.hash
       -- Metadata-less ("stripped") pictures are mostly reaction stickers
       -- reposted all day; keep one only if someone asked for its prompt.
       HAVING i.generator <> 'stripped' OR asks > 0
-      ORDER BY asks DESC, sightings DESC, sentAt DESC
+      ORDER BY asks DESC, posters DESC, sentAt DESC
     `).all(fromUnix, toUnix);
     return rows.flatMap((image) => {
       const source = pictureSource(image.hash);
