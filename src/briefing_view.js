@@ -110,7 +110,13 @@ const popularImages = (knowledgeDbPath, fromUnix, toUnix, pictureSource = () => 
     const rows = db.prepare(`
       SELECT s.hash, s.group_id AS groupId, s.group_name AS groupName, s.speaker, MIN(s.sent_at) AS sentAt,
              i.width, i.height, i.checkpoint,
-             (SELECT COUNT(*) FROM prompt_requests p WHERE p.image_hash = s.hash) AS asks,
+             -- Only asks tied to this picture by a quote or by its answer: a
+             -- "kko" / "原图" matched to whatever was posted last is a guess
+             -- ("low"), and those guesses landed on stickers.
+             (SELECT COUNT(*) FROM prompt_requests p WHERE p.image_hash = s.hash
+                AND p.confidence IN ('high', 'medium')) AS asks,
+             (SELECT COUNT(*) FROM prompt_requests p WHERE p.image_hash = s.hash
+                AND p.confidence IN ('high', 'medium') AND p.intent = 'prompt') AS promptAsks,
              (SELECT COUNT(*) FROM sightings s2 WHERE s2.hash = s.hash) AS sightings,
              -- People, not postings: most AI pictures seen twice are one
              -- person posting their own picture to several groups.
@@ -138,20 +144,28 @@ const popularImages = (knowledgeDbPath, fromUnix, toUnix, pictureSource = () => 
 // Where 简报 → 好图 can show a picture from: QQ's own cache file first
 // (`hasQqFile`), else the copy 画廊 keeps or fetches from the picture store in
 // `db` (the same fallback 咒语库 uses). Checking QQ's cache alone left 好图 at
-// 0 while 全部图片 showed the same pictures.
+// 0 while 全部图片 showed the same pictures. null leaves the picture out:
+// nobody can see it any more, or it was ever sent as a sticker (reaction
+// pictures are not 好图, whatever was said next to them).
 const pictureSourceCheck = (db, hasQqFile) => {
   const hasPictureTables = db.prepare(
     "SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name IN ('pictures', 'picture_files')",
   ).get().count === 2;
-  const inStore = hasPictureTables
-    ? db.prepare(`SELECT 1 FROM pictures p WHERE p.md5 = ?
-        AND NOT EXISTS (SELECT 1 FROM picture_files f WHERE f.md5 = p.md5 AND f.gone = 1) LIMIT 1`)
-    : null;
+  if (!hasPictureTables) {
+    return (hash) => (hasQqFile(hash) ? "qq" : null);
+  }
+  const isSticker = db.prepare("SELECT 1 FROM pictures WHERE md5 = ? AND sticker = 1 LIMIT 1");
+  const inStore = db.prepare(`SELECT 1 FROM pictures p WHERE p.md5 = ?
+    AND NOT EXISTS (SELECT 1 FROM picture_files f WHERE f.md5 = p.md5 AND f.gone = 1) LIMIT 1`);
   return (hash) => {
+    const md5 = String(hash).toLowerCase();
+    if (isSticker.get(md5) !== undefined) {
+      return null;
+    }
     if (hasQqFile(hash)) {
       return "qq";
     }
-    return inStore !== null && inStore.get(String(hash).toLowerCase()) !== undefined ? "store" : null;
+    return inStore.get(md5) !== undefined ? "store" : null;
   };
 };
 

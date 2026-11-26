@@ -96,6 +96,14 @@ const briefPictureTile = ({ md5, src, title, badge, onOpen, onError = null }) =>
   badge ? el("span", { class: "brief-image-badge" }, badge) : null);
 };
 
+// 「kko」「原图」 ask to see the picture, not for its prompt.
+const briefAskBadge = (image) => {
+  if (image.promptAsks > 0) {
+    return `${image.promptAsks} 人求咒语`;
+  }
+  return image.asks > 0 ? `${image.asks} 人要原图` : null;
+};
+
 const briefGoodGrid = (data) => {
   const shownCount = briefState.imagesShown ?? BRIEF_IMAGE_PREVIEW;
   const rest = data.images.length - shownCount;
@@ -105,7 +113,7 @@ const briefGoodGrid = (data) => {
       src: image.hasFile ? knowledgeThumbUrl(image.hash) : pictureUrl(image.hash, "thumb"),
       onError: image.hasFile ? briefPictureFallback(image.hash) : null,
       title: `${image.groupName} · ${image.speaker}`,
-      badge: image.asks > 0 ? `${image.asks} 人求咒语` : null,
+      badge: briefAskBadge(image),
       onOpen: () => briefOpenImage(image),
     }))),
     rest > 0
@@ -193,7 +201,7 @@ const briefImages = (data) => {
       el("span", { class: "brief-picture-tabs" },
         tab("good", "好图", data.images.length),
         tab("all", "全部图片", briefPictures.total)),
-      el("span", { class: "brief-sub" }, briefPictures.tab === "good" ? "被求咒语、反复转发的排在前面" : "这段时间群里发的所有图，新的在前"),
+      el("span", { class: "brief-sub" }, briefPictures.tab === "good" ? "有人求咒语、要原图、转发的排在前面" : "这段时间群里发的所有图，新的在前"),
       el("span", { class: "brief-picture-actions" },
         el("button", {
           class: briefPictures.selecting ? "btn small active desktop-action" : "btn small primary desktop-action",
