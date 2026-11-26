@@ -14,7 +14,7 @@ const briefingStore = require("../briefing_store");
 const { selfUinsFromDataPath } = require("../message_store");
 const engine = require("../briefing_engine");
 const briefWindow = require("../brief_window");
-const { buildBriefing } = require("../briefing_view");
+const { buildBriefing, pictureSourceCheck } = require("../briefing_view");
 const { MAX_WORDS, normalizeWords } = require("../watch_words");
 const { summarizeUsage } = require("../llm_usage");
 const { priceTable } = require("../llm_pricing");
@@ -79,7 +79,7 @@ const briefingNow = () => {
       watchWords: watchWordsOf(config),
       nowUnix,
       extraSelfUins: uinFromPath(config.ntDbDir),
-      isImageAvailable: displayable.has,
+      pictureSource: pictureSourceCheck(db, displayable.has),
       status: statusOf(db, config, nowUnix),
     });
   } finally {

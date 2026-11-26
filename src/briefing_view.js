@@ -97,16 +97,17 @@ const crossGroupHighlights = (groups) => {
 };
 
 // AI images seen in the window, most-asked-about first ("求tag"/"看看原图"
-// asks are the clearest sign people liked a picture), then newest.
-// `isAvailable(hash)` drops pictures QQ has already evicted from its cache —
-// a popular image nobody can see is worse than a less popular visible one.
-const popularImages = (knowledgeDbPath, fromUnix, toUnix, isAvailable = () => true) => {
+// asks are the clearest sign people liked a picture), then the most reposted,
+// then newest. `pictureSource(hash)` says where the page can show it from:
+// "qq" (QQ's own cache file), "store" (the copy 画廊 keeps or fetches), or
+// null for a picture nobody can see any more, which is left out.
+const popularImages = (knowledgeDbPath, fromUnix, toUnix, pictureSource = () => "qq") => {
   if (!fs.existsSync(knowledgeDbPath)) {
     return [];
   }
   const db = new Database(knowledgeDbPath, { readonly: true, fileMustExist: true });
   try {
-    return db.prepare(`
+    const rows = db.prepare(`
       SELECT s.hash, s.group_id AS groupId, s.group_name AS groupName, s.speaker, MIN(s.sent_at) AS sentAt,
              i.width, i.height, i.checkpoint,
              (SELECT COUNT(*) FROM prompt_requests p WHERE p.image_hash = s.hash) AS asks,
@@ -117,8 +118,12 @@ const popularImages = (knowledgeDbPath, fromUnix, toUnix, isAvailable = () => tr
       -- Metadata-less ("stripped") pictures are mostly reaction stickers
       -- reposted all day; keep one only if someone asked for its prompt.
       HAVING i.generator <> 'stripped' OR asks > 0
-      ORDER BY asks DESC, sentAt DESC
-    `).all(fromUnix, toUnix).filter((image) => isAvailable(image.hash));
+      ORDER BY asks DESC, sightings DESC, sentAt DESC
+    `).all(fromUnix, toUnix);
+    return rows.flatMap((image) => {
+      const source = pictureSource(image.hash);
+      return source === null ? [] : [{ ...image, hasFile: source === "qq" }];
+    });
   } catch {
     // An older knowledge.db without these tables simply has no gallery yet.
     return [];
@@ -127,7 +132,27 @@ const popularImages = (knowledgeDbPath, fromUnix, toUnix, isAvailable = () => tr
   }
 };
 
-const buildBriefing = ({ db, knowledgeDbPath, watchlist, watchWords = [], nowUnix, extraSelfUins = [], status = {}, isImageAvailable }) => {
+// Where 简报 → 好图 can show a picture from: QQ's own cache file first
+// (`hasQqFile`), else the copy 画廊 keeps or fetches from the picture store in
+// `db` (the same fallback 咒语库 uses). Checking QQ's cache alone left 好图 at
+// 0 while 全部图片 showed the same pictures.
+const pictureSourceCheck = (db, hasQqFile) => {
+  const hasPictureTables = db.prepare(
+    "SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name IN ('pictures', 'picture_files')",
+  ).get().count === 2;
+  const inStore = hasPictureTables
+    ? db.prepare(`SELECT 1 FROM pictures p WHERE p.md5 = ?
+        AND NOT EXISTS (SELECT 1 FROM picture_files f WHERE f.md5 = p.md5 AND f.gone = 1) LIMIT 1`)
+    : null;
+  return (hash) => {
+    if (hasQqFile(hash)) {
+      return "qq";
+    }
+    return inStore !== null && inStore.get(String(hash).toLowerCase()) !== undefined ? "store" : null;
+  };
+};
+
+const buildBriefing = ({ db, knowledgeDbPath, watchlist, watchWords = [], nowUnix, extraSelfUins = [], status = {}, pictureSource }) => {
   briefingStore.ensureBriefingSchema(db);
   const windowStart = Number(briefingStore.getState(db, "briefing_since", nowUnix - 24 * 3600));
   const watchNames = new Map(watchlist.map((item) => [item.groupId, item.name ?? ""]));
@@ -178,7 +203,7 @@ const buildBriefing = ({ db, knowledgeDbPath, watchlist, watchWords = [], nowUni
     // 关注词: where each followed word was said in the window.
     watch: wordHits(db, { fromUnix: windowStart, toUnix: nowUnix + 60, words: watchWords }),
     highlights: crossGroupHighlights(groups),
-    images: popularImages(knowledgeDbPath, windowStart, nowUnix + 60, isImageAvailable),
+    images: popularImages(knowledgeDbPath, windowStart, nowUnix + 60, pictureSource),
     groups: groups.map(({ brief, ...group }) => ({
       ...group,
       summary: brief?.summary ?? null,
@@ -189,4 +214,4 @@ const buildBriefing = ({ db, knowledgeDbPath, watchlist, watchWords = [], nowUni
   };
 };
 
-module.exports = { buildBriefing, crossGroupHighlights, interleave };
+module.exports = { buildBriefing, crossGroupHighlights, interleave, pictureSourceCheck };

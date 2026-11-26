@@ -74,7 +74,16 @@ const toggleBriefPicture = (md5) => {
   renderBriefView();
 };
 
-const briefPictureTile = ({ md5, src, title, badge, onOpen }) => {
+// A QQ cache file evicted since the page loaded falls back to 画廊's copy once.
+const briefPictureFallback = (md5) => (event) => {
+  const image = event.target;
+  if (image.dataset.fallback !== "1") {
+    image.dataset.fallback = "1";
+    image.src = pictureUrl(md5, "thumb");
+  }
+};
+
+const briefPictureTile = ({ md5, src, title, badge, onOpen, onError = null }) => {
   const picked = briefPictures.selected.has(md5);
   return el("button", {
     class: `brief-image ${picked ? "picked" : ""}`,
@@ -82,7 +91,7 @@ const briefPictureTile = ({ md5, src, title, badge, onOpen }) => {
     "aria-pressed": briefPictures.selecting ? String(picked) : null,
     onclick: () => (briefPictures.selecting ? toggleBriefPicture(md5) : onOpen()),
   },
-  el("img", { src, alt: "", loading: "lazy", decoding: "async" }),
+  el("img", { src, alt: "", loading: "lazy", decoding: "async", onerror: onError }),
   briefPictures.selecting ? el("span", { class: `brief-image-check ${picked ? "on" : ""}` }, picked ? "✓" : "") : null,
   badge ? el("span", { class: "brief-image-badge" }, badge) : null);
 };
@@ -93,7 +102,8 @@ const briefGoodGrid = (data) => {
   return [
     el("div", { class: "brief-images" }, data.images.slice(0, shownCount).map((image) => briefPictureTile({
       md5: image.hash,
-      src: knowledgeThumbUrl(image.hash),
+      src: image.hasFile ? knowledgeThumbUrl(image.hash) : pictureUrl(image.hash, "thumb"),
+      onError: image.hasFile ? briefPictureFallback(image.hash) : null,
       title: `${image.groupName} · ${image.speaker}`,
       badge: image.asks > 0 ? `${image.asks} 人求咒语` : null,
       onOpen: () => briefOpenImage(image),
