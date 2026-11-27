@@ -11,6 +11,7 @@ const pictureStore = require("../src/picture_store");
 const { openKnowledgeStore, upsertImage, recordSighting, recordPromptRequest } = require("../src/knowledge_store");
 const { buildBriefing } = require("../src/briefing_view");
 const { goodPictures, setHidden, hiddenPictures } = require("../src/good_pictures");
+const { ensureKindSchema } = require("../src/picture_kind_store");
 
 const NOW = 1_790_000_000;
 const md5Of = (letter) => letter.repeat(32);
@@ -151,16 +152,14 @@ test("a media row stored without its seq gets it when the message is read again"
   db.close();
 });
 
-test("the briefing carries 好图 and how many are hidden; the picture kinds filter is honoured", () => {
+test("the briefing carries 好图 with each picture's kind, and how many are hidden", () => {
   const { db, knowledgeDbPath } = setup();
   setHidden(db, [REPOSTED], true, NOW);
-  db.exec("ALTER TABLE picture_files ADD COLUMN kind TEXT NOT NULL DEFAULT ''");
-  db.prepare("INSERT INTO picture_files (md5, kind) VALUES (?, 'screenshot') ON CONFLICT(md5) DO UPDATE SET kind = excluded.kind").run(REPLIED);
+  ensureKindSchema(db).prepare("INSERT INTO picture_kinds (md5, kind, confidence, classified_at) VALUES (?, 'screenshot', 0.9, ?)").run(REPLIED, NOW);
   briefingStoreWindow(db);
 
-  const briefing = buildBriefing({ db, knowledgeDbPath, watchlist: [], nowUnix: NOW, hasQqFile: (md5) => md5 === ASKED, pictureKinds: ["artwork"] });
-  // WITH_TEXT has not been looked at by the classifier yet: it stays.
-  assert.deepEqual(briefing.images.map((image) => [image.hash, image.hasFile]), [[ASKED, true], [WITH_TEXT, false]]);
+  const briefing = buildBriefing({ db, knowledgeDbPath, watchlist: [], nowUnix: NOW, hasQqFile: (md5) => md5 === ASKED });
+  assert.deepEqual(briefing.images.map((image) => [image.hash, image.hasFile, image.kind]), [[ASKED, true, ""], [REPLIED, false, "screenshot"], [WITH_TEXT, false, ""]]);
   assert.equal(briefing.hiddenImages, 1);
   db.close();
 });

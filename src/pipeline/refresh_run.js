@@ -28,6 +28,7 @@ const { callLlm, createClient, currentModel, currentDetail, setUsageRecorder, is
 const commitments = require("../commitments");
 const interests = require("../interests");
 const pictureSimilar = require("../picture_similar");
+const pictureKindInstall = require("../picture_kind_install");
 const { notesSettings, syncNotes } = require("../vault_sync");
 const { runNotesAi, writeNotesStatus, recordSync } = require("../vault_ai");
 const digestEngine = require("../digest_engine");
@@ -314,6 +315,23 @@ const fingerprintPictures = (now) => {
   } finally {
     db.close();
   }
+};
+
+// Picture kinds (src/picture_kind.js), only once the user downloaded the
+// model: a share of each refresh's time, in a process of its own so a fault
+// in the downloaded runtime cannot take the refresh down with it.
+const KIND_SECONDS = 60;
+const classifyPictureKinds = async () => {
+  if (!pictureKindInstall.isInstalled(path.dirname(common.storeDbPath))) {
+    return { skipped: "not-installed" };
+  }
+  const run = await common.runNodeScript(path.join("pipeline", "picture_kind_run.js"), [KIND_SECONDS], { quiet: true });
+  const line = run.stdout.split(/\r?\n/u).find((item) => item.startsWith("kindResult="));
+  if (line === undefined) {
+    common.warn(`图片分类没有跑完（退出码 ${run.code}）`);
+    return { failed: true };
+  }
+  return JSON.parse(line.slice("kindResult=".length));
 };
 
 // 答应过的事 after the digests: my own recent messages and the ones addressed
@@ -719,6 +737,7 @@ const refreshIn = async (workDir, { config, values, groupIds, starts, earliest, 
     : { skipped: syncOnly ? "sync-only" : "disabled" };
   const notes = syncOnly ? { skipped: "sync-only" } : await timed("notes", () => syncNotesAfterRefresh(config, now));
   const fingerprints = syncOnly ? { skipped: "sync-only" } : await timed("fingerprints", async () => fingerprintPictures(now));
+  const pictureKinds = syncOnly ? { skipped: "sync-only" } : await timed("pictureKinds", classifyPictureKinds);
 
   common.result("refreshResult", JSON.stringify({
     syncOnly,
@@ -730,6 +749,7 @@ const refreshIn = async (workDir, { config, values, groupIds, starts, earliest, 
     recovery,
     filePreviews,
     fingerprints,
+    pictureKinds,
     textRepair,
     replyBackfill,
     // Where each group's window began: older messages of this tick came

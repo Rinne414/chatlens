@@ -57,6 +57,7 @@ const REMOTE_API_ROUTES = new Set([
   "GET /api/pictures/expiring",
   "GET /api/pictures/workflow",
   "GET /api/pictures/save-dir",
+  "GET /api/picture-kinds",
   "GET /api/knowledge/overview",
   "GET /api/knowledge/search",
   "GET /api/knowledge/facets",

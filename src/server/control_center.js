@@ -9,6 +9,7 @@ const storage = require("./storage_ops");
 const background = require("./background");
 const { formatHkt } = require("../unviewed_range");
 const briefing = require("./briefing_ops");
+const pictureKinds = require("./picture_kind_ops");
 const desktop = require("./desktop_ops");
 const llmOps = require("./llm_ops");
 const grokOps = require("./grok_ops");
@@ -927,6 +928,20 @@ const handleApi = async (request, response, url, { remote = false } = {}) => {
       return;
     }
 
+    if (request.method === "GET" && url.pathname === "/api/picture-kinds") {
+      sendJson(response, 200, pictureKinds.status());
+      return;
+    }
+
+    if (request.method === "POST" && url.pathname.startsWith("/api/picture-kinds/")) {
+      const action = { install: pictureKinds.start, cancel: pictureKinds.cancel, remove: pictureKinds.remove }[url.pathname.slice("/api/picture-kinds/".length)];
+      if (action !== undefined) {
+        const result = action(await readBody(request));
+        sendJson(response, result.error ? 400 : 200, result);
+        return;
+      }
+    }
+
     if (url.pathname === "/api/briefing/good-pictures/hidden") {
       if (request.method === "GET") {
         sendJson(response, 200, briefing.hiddenGoodPictures());
@@ -1308,6 +1323,7 @@ let httpServer = null;
 
 function shutdown() {
   background.stop();
+  pictureKinds.stopClassifying();
   picturePass.stop();
   remoteGateway.stop();
   releaseServerLock(state.toolRoot);

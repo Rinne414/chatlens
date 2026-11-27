@@ -72,7 +72,7 @@ const luma = (red, green, blue) => (red * 299 + green * 587 + blue * 114) / 1000
 // Transparent parts read as white, the way a chat window shows them.
 const onWhite = (value, alpha) => (value * alpha + 255 * (255 - alpha)) / 255;
 
-const decodePng = (bytes) => {
+const decodePng = (bytes, wantRgb = false) => {
   const { header, idat, palette, transparency } = readPngChunks(bytes);
   if (header === null || header.length < 13) {
     throw new UnsupportedImage("png without a header");
@@ -103,9 +103,32 @@ const decodePng = (bytes) => {
     throw new UnsupportedImage("png data is cut short");
   }
   const pixels = unfilter(raw, stride, height, bytesPerPixel);
-  const gray = new Uint8Array(width * height);
   // The high byte of a 16-bit sample is the 8-bit value.
   const sample = (pixel, channel) => pixels[pixel * bytesPerPixel + channel * sampleBytes];
+  if (wantRgb) {
+    const rgb = new Uint8Array(width * height * 3);
+    for (let pixel = 0; pixel < width * height; pixel += 1) {
+      let color;
+      let alpha = 255;
+      if (colorType === 3) {
+        const entry = pixels[pixel];
+        alpha = transparency !== null && entry < transparency.length ? transparency[entry] : 255;
+        color = [palette[entry * 3], palette[entry * 3 + 1], palette[entry * 3 + 2]];
+      } else if (colorType === 0 || colorType === 4) {
+        const value = sample(pixel, 0);
+        alpha = colorType === 4 ? sample(pixel, 1) : 255;
+        color = [value, value, value];
+      } else {
+        alpha = colorType === 6 ? sample(pixel, 3) : 255;
+        color = [sample(pixel, 0), sample(pixel, 1), sample(pixel, 2)];
+      }
+      for (let channel = 0; channel < 3; channel += 1) {
+        rgb[pixel * 3 + channel] = onWhite(color[channel], alpha);
+      }
+    }
+    return { width, height, rgb };
+  }
+  const gray = new Uint8Array(width * height);
   for (let pixel = 0; pixel < width * height; pixel += 1) {
     if (colorType === 3) {
       const entry = pixels[pixel];
@@ -129,15 +152,37 @@ const decodeJpeg = (bytes) => {
   return { width: image.width, height: image.height, gray };
 };
 
+const isPng = (bytes) => bytes.length >= 8 && bytes.subarray(0, 8).equals(PNG_SIGNATURE);
+const isJpeg = (bytes) => bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8;
+
+// { width, height, rgb } (3 bytes a pixel, transparent parts white) or throws
+// UnsupportedImage. For the picture classifier.
+const decodeRgb = (bytes) => {
+  if (isPng(bytes)) {
+    return decodePng(bytes, true);
+  }
+  if (!isJpeg(bytes)) {
+    throw new UnsupportedImage("not a png or jpeg");
+  }
+  const image = jpeg.decode(bytes, { useTArray: true, formatAsRGBA: true, maxResolutionInMP: MAX_PIXELS / (1024 * 1024), maxMemoryUsageInMB: JPEG_MEMORY_MB });
+  const rgb = new Uint8Array(image.width * image.height * 3);
+  for (let pixel = 0; pixel < image.width * image.height; pixel += 1) {
+    rgb[pixel * 3] = image.data[pixel * 4];
+    rgb[pixel * 3 + 1] = image.data[pixel * 4 + 1];
+    rgb[pixel * 3 + 2] = image.data[pixel * 4 + 2];
+  }
+  return { width: image.width, height: image.height, rgb };
+};
+
 // { width, height, gray } or throws UnsupportedImage for a kind that is not read.
 const decodeGray = (bytes) => {
-  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(PNG_SIGNATURE)) {
+  if (isPng(bytes)) {
     return decodePng(bytes);
   }
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+  if (isJpeg(bytes)) {
     return decodeJpeg(bytes);
   }
   throw new UnsupportedImage("not a png or jpeg");
 };
 
-module.exports = { decodeGray, UnsupportedImage };
+module.exports = { decodeGray, decodeRgb, UnsupportedImage };

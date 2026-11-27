@@ -8,6 +8,7 @@
 
 const fs = require("node:fs");
 const Database = require("better-sqlite3-multiple-ciphers");
+const { kindsOf } = require("./picture_kind_store");
 
 const MIN_REPLIERS = 2;
 const MIN_POSTERS = 2;
@@ -130,11 +131,7 @@ const readExtras = (db, md5s) => {
   if (md5s.length === 0 || !hasTable(db, "picture_files")) {
     return extras;
   }
-  const columns = new Set(db.prepare("PRAGMA table_info(picture_files)").all().map((column) => column.name));
-  const kind = columns.has("kind") ? "kind" : "''";
-  const rows = db.prepare(
-    `SELECT md5, probe, gone, ${kind} AS kind FROM picture_files WHERE md5 IN (SELECT value FROM json_each(?))`,
-  ).all(JSON.stringify(md5s));
+  const rows = db.prepare("SELECT md5, probe, gone FROM picture_files WHERE md5 IN (SELECT value FROM json_each(?))").all(JSON.stringify(md5s));
   for (const row of rows) {
     extras.set(row.md5, row);
   }
@@ -142,9 +139,9 @@ const readExtras = (db, md5s) => {
 };
 
 // `hasQqFile(md5)`: QQ's own cache still holds the file (咒语库 shows it from
-// there). `kinds`: when given (the picture classifier is installed), only
-// pictures it put in one of these kinds, or has not looked at yet, are kept.
-const goodPictures = (db, { knowledgeDbPath = "", fromUnix, toUnix, hasQqFile = () => false, kinds = null }) => {
+// there). Each picture carries the kind the classifier gave it ("" when it
+// is not installed or has not looked yet); the page filters on it.
+const goodPictures = (db, { knowledgeDbPath = "", fromUnix, toUnix, hasQqFile = () => false }) => {
   if (!hasTable(db, "pictures")) {
     return { images: [], hidden: 0 };
   }
@@ -166,6 +163,7 @@ const goodPictures = (db, { knowledgeDbPath = "", fromUnix, toUnix, hasQqFile = 
   const { asks, generators } = readKnowledge(knowledgeDbPath, fromUnix);
   const posters = countPosters(db, md5s, fromUnix);
   const extras = readExtras(db, md5s);
+  const kinds = kindsOf(db, md5s);
   const hiddenSet = new Set(db.prepare("SELECT md5 FROM good_picture_hidden").all().map((row) => row.md5));
 
   const images = [];
@@ -177,9 +175,6 @@ const goodPictures = (db, { knowledgeDbPath = "", fromUnix, toUnix, hasQqFile = 
     const reacted = ask.asks > 0 || repliers >= MIN_REPLIERS || posterCount >= MIN_POSTERS;
     const extra = extras.get(md5);
     if (!reacted || extra?.gone === 1) {
-      continue;
-    }
-    if (kinds !== null && extra?.kind && !kinds.includes(extra.kind)) {
       continue;
     }
     if (hiddenSet.has(md5)) {
@@ -201,7 +196,7 @@ const goodPictures = (db, { knowledgeDbPath = "", fromUnix, toUnix, hasQqFile = 
       ai: extra?.probe === "ai" || (known !== undefined && !NON_AI_GENERATORS.has(known.generator)),
       hasPrompt: known?.hasPrompt === true,
       inLibrary: known !== undefined,
-      kind: extra?.kind ?? "",
+      kind: kinds.get(md5) ?? "",
       hasFile: hasQqFile(md5),
       score: ask.asks * WEIGHT.ask + repliers * WEIGHT.replier + (posterCount - 1) * WEIGHT.poster,
     });

@@ -95,7 +95,7 @@ const crossGroupHighlights = (groups) => {
   };
 };
 
-const buildBriefing = ({ db, knowledgeDbPath, watchlist, watchWords = [], nowUnix, extraSelfUins = [], status = {}, hasQqFile, pictureKinds = null }) => {
+const buildBriefing = ({ db, knowledgeDbPath, watchlist, watchWords = [], nowUnix, extraSelfUins = [], status = {}, hasQqFile }) => {
   briefingStore.ensureBriefingSchema(db);
   const windowStart = Number(briefingStore.getState(db, "briefing_since", nowUnix - 24 * 3600));
   const watchNames = new Map(watchlist.map((item) => [item.groupId, item.name ?? ""]));
@@ -125,7 +125,7 @@ const buildBriefing = ({ db, knowledgeDbPath, watchlist, watchWords = [], nowUni
   const mentions = messageStore.getMentions(db, { fromUnix: windowStart, toUnix: nowUnix + 60, identity });
   const chunkStats = briefingStore.chunkStatsInWindow(db, windowStart);
 
-  const good = goodPictures(db, { knowledgeDbPath, fromUnix: windowStart, toUnix: nowUnix + 60, hasQqFile, kinds: pictureKinds });
+  const good = goodPictures(db, { knowledgeDbPath, fromUnix: windowStart, toUnix: nowUnix + 60, hasQqFile });
 
   return {
     windowStart,

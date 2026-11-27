@@ -55,7 +55,7 @@ const openSettingsView = async () => {
     return;
   }
   renderSettingsView();
-  await Promise.all([refreshBackgroundStatus(), loadAiUsage(), loadPictureStatus(), autoCheckForUpdate(), loadRemoteStatus(), loadNotesStatus()]);
+  await Promise.all([refreshBackgroundStatus(), loadAiUsage(), loadPictureStatus(), loadPictureKinds(), autoCheckForUpdate(), loadRemoteStatus(), loadNotesStatus()]);
   renderSettingsView();
 };
 
@@ -442,7 +442,7 @@ const renderSettingsView = () => {
       $("#view-settings").prepend(index);
     }
   });
-  setChildren($("#view-settings"), readinessCard, renderUpdateCard(), renderShortcutCard(), renderMoreLinks(), renderLookCard(), pathsCard, keysCard, renderGrokCard(), llmCard, renderAiUsageCard(), renderPictureSettingsCard(), backgroundCard, renderRemoteCard(), renderNotesCard(), aboutCard);
+  setChildren($("#view-settings"), readinessCard, renderUpdateCard(), renderShortcutCard(), renderMoreLinks(), renderLookCard(), pathsCard, keysCard, renderGrokCard(), llmCard, renderAiUsageCard(), renderPictureSettingsCard(), renderPictureKindsCard(), backgroundCard, renderRemoteCard(), renderNotesCard(), aboutCard);
 };
 
 /* --- how the interface looks --- */

@@ -169,6 +169,7 @@ const coverage = (db) => {
 
 module.exports = {
   ensureHashSchema,
+  fileFor,
   fingerprintOf,
   fingerprintOfSmallGray,
   hashPending,

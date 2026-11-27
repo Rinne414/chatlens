@@ -21,6 +21,8 @@ const briefPictures = {
   saveTarget: null,
   // 全部图片 → 只看 AI 图
   aiOnly: false,
+  // 好图 → which kind is shown, once the picture classifier has sorted some.
+  goodKind: "artwork",
   // 「不是好图」: what the last press hid (for 撤销), and the opened list.
   lastHidden: [],
   hiddenList: null,
@@ -167,6 +169,37 @@ const briefHiddenLine = (data) => {
           el("button", { class: "btn small", type: "button", onclick: () => briefHideGoodPictures([item.md5], false) }, "放回来"))))));
 };
 
+// 好图 by kind. Until the classifier is downloaded no picture has a kind and
+// everything is listed. A picture it has not looked at yet (or cannot read:
+// GIF, WebP) stays with 作品 rather than disappearing.
+const briefGoodHasKinds = (data) => data.images.some((image) => image.kind);
+const briefGoodKindOf = (image) => image.kind || "artwork";
+const briefGoodShown = (data) =>
+  (!briefGoodHasKinds(data) || briefPictures.goodKind === "all"
+    ? data.images
+    : data.images.filter((image) => briefGoodKindOf(image) === briefPictures.goodKind));
+
+const briefGoodKindFilter = (data) => {
+  if (!briefGoodHasKinds(data)) {
+    return null;
+  }
+  const count = (kind) => data.images.filter((image) => briefGoodKindOf(image) === kind).length;
+  const chip = (kind, label, total) => el("button", {
+    class: `chip ${briefPictures.goodKind === kind ? "on" : ""}`,
+    type: "button",
+    "aria-pressed": String(briefPictures.goodKind === kind),
+    onclick: () => {
+      briefPictures.goodKind = kind;
+      briefPictures.selected = new Set();
+      briefState.imagesShown = undefined;
+      renderBriefView();
+    },
+  }, `${label} ${briefNumber(total)}`);
+  return el("div", { class: "brief-picture-filter", role: "group", "aria-label": "图片种类" },
+    Object.entries(PICTURE_KIND_NAMES).filter(([kind]) => kind === "artwork" || count(kind) > 0).map(([kind, name]) => chip(kind, name, count(kind))),
+    chip("all", "全部", data.images.length));
+};
+
 const briefGoodGrid = (data) => {
   if (data.images.length === 0) {
     return [
@@ -176,10 +209,13 @@ const briefGoodGrid = (data) => {
       briefHiddenLine(data),
     ];
   }
+  const images = briefGoodShown(data);
   const shownCount = briefState.imagesShown ?? BRIEF_IMAGE_PREVIEW;
-  const rest = data.images.length - shownCount;
+  const rest = images.length - shownCount;
   return [
-    el("div", { class: "brief-images" }, data.images.slice(0, shownCount).map((image) => {
+    briefGoodKindFilter(data),
+    images.length === 0 ? el("p", { class: "brief-empty-line" }, `这段时间有人回应的图里没有${PICTURE_KIND_NAMES[briefPictures.goodKind]}。`) : null,
+    el("div", { class: "brief-images" }, images.slice(0, shownCount).map((image) => {
       const reasons = briefGoodReasons(image);
       return briefPictureTile({
         md5: image.hash,
@@ -250,7 +286,7 @@ const briefAllGrid = (data) => {
 
 const briefPictureSelectionBar = (data) => {
   const count = briefPictures.selected.size;
-  const loaded = briefPictures.tab === "good" ? data.images.map((image) => image.hash) : briefPictures.items.map((item) => item.md5);
+  const loaded = briefPictures.tab === "good" ? briefGoodShown(data).map((image) => image.hash) : briefPictures.items.map((item) => item.md5);
   const target = briefPictures.saveTarget;
   return el("div", { class: "brief-picture-selection" },
     el("strong", {}, `已选 ${briefNumber(count)} 张`),
@@ -294,7 +330,7 @@ const briefImages = (data) => {
     el("h3", { class: "brief-section-title" },
       "图片",
       el("span", { class: "brief-picture-tabs" },
-        tab("good", "好图", data.images.length),
+        tab("good", "好图", briefGoodShown(data).length),
         tab("all", "全部图片", briefPictures.total)),
       el("span", { class: "brief-sub" }, briefPictures.tab === "good" ? "有人求咒语、要原图、回复或转发的图" : "这段时间群里发的所有图，新的在前"),
       el("span", { class: "brief-picture-actions" },

@@ -28,6 +28,7 @@ const REFRESH_PHASES = {
   interests: "AI 找你在意的事",
   notes: "更新笔记库",
   fingerprints: "算图片指纹",
+  pictureKinds: "给图片分类",
 };
 
 const REFRESH_MINUTE_MS = 60 * 1000;
