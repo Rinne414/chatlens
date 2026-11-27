@@ -97,9 +97,14 @@ const mediaText = (message) => {
 };
 
 const ingestExport = (db, exportData, runId) => {
+  // A media row keeps its msg_seq so a reply can be traced to the picture it
+  // answers. Rows stored before that get it filled in when read again (the
+  // 48-hour re-read does this for recent ones).
   const insertMessage = db.prepare(`
-    INSERT OR IGNORE INTO messages (group_id, row_id, sent_at, speaker, text, is_media, media_kinds, speaker_uin)
-    VALUES (@groupId, @rowId, @sentAt, @speaker, @text, @isMedia, @mediaKinds, @speakerUin)
+    INSERT INTO messages (group_id, row_id, sent_at, speaker, text, is_media, media_kinds, speaker_uin, msg_seq)
+    VALUES (@groupId, @rowId, @sentAt, @speaker, @text, @isMedia, @mediaKinds, @speakerUin, @msgSeq)
+    ON CONFLICT(group_id, row_id) DO UPDATE SET msg_seq = excluded.msg_seq
+    WHERE messages.msg_seq = '' AND excluded.msg_seq <> ''
   `);
   // Text rows carry @/reply facts. An existing row stored by an older version
   // (meta_version 0) gets them filled in; anything else is left untouched.
@@ -160,16 +165,20 @@ const ingestExport = (db, exportData, runId) => {
         seq: picture.seq ?? index,
         sentAt: message.sentAt,
       })));
-      inserted += insertMessage.run({
+      const mediaRowId = `m${message.rowId}`;
+      const mediaExisted = hasRow.get(String(message.groupId), mediaRowId) !== undefined;
+      const mediaChanges = insertMessage.run({
         groupId: String(message.groupId),
-        rowId: `m${message.rowId}`,
+        rowId: mediaRowId,
         sentAt: message.sentAt,
         speaker: getSpeaker(message),
         text: media.text,
         isMedia: 1,
         mediaKinds: media.kinds,
         speakerUin: String(message.senderUin ?? ""),
+        msgSeq: String(message.msgSeq ?? ""),
       }).changes;
+      inserted += mediaExisted ? 0 : mediaChanges;
     }
 
     // Honest coverage: exports that stopped early (row budget hit / corrupt

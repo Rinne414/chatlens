@@ -927,6 +927,18 @@ const handleApi = async (request, response, url, { remote = false } = {}) => {
       return;
     }
 
+    if (url.pathname === "/api/briefing/good-pictures/hidden") {
+      if (request.method === "GET") {
+        sendJson(response, 200, briefing.hiddenGoodPictures());
+        return;
+      }
+      if (request.method === "POST") {
+        const result = briefing.hideGoodPictures(await readBody(request));
+        sendJson(response, result.error ? 400 : 200, result);
+        return;
+      }
+    }
+
     if (request.method === "POST" && url.pathname === "/api/briefing/seen") {
       const result = briefing.markSeen(await readBody(request));
       background.runNow({ force: false });

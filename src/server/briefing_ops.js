@@ -14,7 +14,8 @@ const briefingStore = require("../briefing_store");
 const { selfUinsFromDataPath } = require("../message_store");
 const engine = require("../briefing_engine");
 const briefWindow = require("../brief_window");
-const { buildBriefing, pictureSourceCheck } = require("../briefing_view");
+const { buildBriefing } = require("../briefing_view");
+const goodPictures = require("../good_pictures");
 const { MAX_WORDS, normalizeWords } = require("../watch_words");
 const { summarizeUsage } = require("../llm_usage");
 const { priceTable } = require("../llm_pricing");
@@ -79,7 +80,7 @@ const briefingNow = () => {
       watchWords: watchWordsOf(config),
       nowUnix,
       extraSelfUins: uinFromPath(config.ntDbDir),
-      pictureSource: pictureSourceCheck(db, displayable.has),
+      hasQqFile: displayable.has,
       status: statusOf(db, config, nowUnix),
     });
   } finally {
@@ -108,6 +109,8 @@ const briefingStamp = (db, config, nowUnix) => {
     // Settings the page reflects (AI set up or not, level, refresh cadence).
     [llmConfigured(config), detailLevel(config), refresh.settings.enabled, refresh.settings.intervalMinutes, refresh.settings.autoSummarize, refresh.settings.notifyWatchWords],
     [refresh.running, refresh.lastFinishedAt, refresh.lastError, refresh.readinessProblem],
+    // 「不是好图」 and putting one back change the picture list.
+    goodPictures.ensureHiddenSchema(db).prepare("SELECT COUNT(*) AS n, MAX(hidden_at) AS at FROM good_picture_hidden").get(),
   ];
   return crypto.createHash("sha1").update(JSON.stringify(facts)).digest("hex").slice(0, 16);
 };
@@ -119,6 +122,21 @@ const getBriefing = ({ known = null } = {}) => {
   const stamp = briefingStamp(db, config, Math.floor(Date.now() / 1000));
   return known !== null && known === stamp ? { unchanged: true, stamp } : { ...briefingNow(), window: briefWindow.windowInfo(db), stamp };
 };
+
+const PICTURE_MD5 = /^[0-9a-f]{32}$/u;
+
+// 「不是好图」 (hidden: true) and 「放回来」 (hidden: false). Only 好图 leaves
+// them out; 画廊 and 全部图片 still show them.
+const hideGoodPictures = (body) => {
+  const md5s = [...new Set((Array.isArray(body?.md5s) ? body.md5s : []).map((md5) => String(md5).toLowerCase()))];
+  if (md5s.length === 0 || md5s.some((md5) => !PICTURE_MD5.test(md5))) {
+    return { error: "md5s 不对" };
+  }
+  const changed = goodPictures.setHidden(state.getStore(), md5s, body.hidden !== false, Math.floor(Date.now() / 1000));
+  return { changed, hidden: goodPictures.hiddenPictures(state.getStore()) };
+};
+
+const hiddenGoodPictures = () => ({ hidden: goodPictures.hiddenPictures(state.getStore()) });
 
 // "重试": summaries that were given up on go back into the queue (at the
 // detailed level as job work, so a big batch cannot crowd out new messages).
@@ -186,4 +204,4 @@ const afterTick = async ({ ok, result }) => {
   });
 };
 
-module.exports = { getBriefing, markSeen, visit, setWindow, retryFailed, saveWatchWords, afterTick, watchlistOf, watchWordsOf, uinFromPath, newestMessageAt };
+module.exports = { getBriefing, hideGoodPictures, hiddenGoodPictures, markSeen, visit, setWindow, retryFailed, saveWatchWords, afterTick, watchlistOf, watchWordsOf, uinFromPath, newestMessageAt };

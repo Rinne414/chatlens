@@ -20,7 +20,7 @@ test("the demo store shows a full briefing: groups with summaries, things, menti
   try {
     const written = fillDemoStore(db, NOW);
     assert.equal(written.groups, GROUPS.length);
-    const briefing = buildBriefing({ db, knowledgeDbPath: path.join(os.tmpdir(), "no-such-knowledge.db"), watchlist: written.watchlist, nowUnix: NOW, extraSelfUins: [], pictureSource: () => null });
+    const briefing = buildBriefing({ db, knowledgeDbPath: path.join(os.tmpdir(), "no-such-knowledge.db"), watchlist: written.watchlist, nowUnix: NOW, extraSelfUins: [] });
     assert.equal(briefing.groups.length, GROUPS.length);
     assert.ok(briefing.groups.every((group) => typeof group.summary === "string" && group.summary.length > 0 && group.topics.length > 0));
     assert.deepEqual(briefing.identity.names, [ME.name]);

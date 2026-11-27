@@ -4,8 +4,7 @@
 // prepared: per-group briefs, "跟我有关" mentions, cross-group highlights and
 // the images people asked about. Pure reads — nothing here calls the LLM.
 
-const fs = require("node:fs");
-const Database = require("better-sqlite3-multiple-ciphers");
+const { goodPictures } = require("./good_pictures");
 const messageStore = require("./message_store");
 const briefingStore = require("./briefing_store");
 const { failedChunkReasons } = require("./briefing_engine");
@@ -96,80 +95,7 @@ const crossGroupHighlights = (groups) => {
   };
 };
 
-// AI images seen in the window, most-asked-about first ("求tag"/"看看原图"
-// asks are the clearest sign people liked a picture), then the one most
-// people posted, then newest. `pictureSource(hash)` says where the page can show it from:
-// "qq" (QQ's own cache file), "store" (the copy 画廊 keeps or fetches), or
-// null for a picture nobody can see any more, which is left out.
-const popularImages = (knowledgeDbPath, fromUnix, toUnix, pictureSource = () => "qq") => {
-  if (!fs.existsSync(knowledgeDbPath)) {
-    return [];
-  }
-  const db = new Database(knowledgeDbPath, { readonly: true, fileMustExist: true });
-  try {
-    const rows = db.prepare(`
-      SELECT s.hash, s.group_id AS groupId, s.group_name AS groupName, s.speaker, MIN(s.sent_at) AS sentAt,
-             i.width, i.height, i.checkpoint,
-             -- Only asks tied to this picture by a quote or by its answer: a
-             -- "kko" / "原图" matched to whatever was posted last is a guess
-             -- ("low"), and those guesses landed on stickers.
-             (SELECT COUNT(*) FROM prompt_requests p WHERE p.image_hash = s.hash
-                AND p.confidence IN ('high', 'medium')) AS asks,
-             (SELECT COUNT(*) FROM prompt_requests p WHERE p.image_hash = s.hash
-                AND p.confidence IN ('high', 'medium') AND p.intent = 'prompt') AS promptAsks,
-             (SELECT COUNT(*) FROM sightings s2 WHERE s2.hash = s.hash) AS sightings,
-             -- People, not postings: most AI pictures seen twice are one
-             -- person posting their own picture to several groups.
-             (SELECT COUNT(DISTINCT s3.speaker_uin) FROM sightings s3 WHERE s3.hash = s.hash) AS posters
-      FROM sightings s JOIN images i ON i.hash = s.hash
-      WHERE s.sent_at >= ? AND s.sent_at < ?
-      GROUP BY s.hash
-      -- Metadata-less ("stripped") pictures are mostly reaction stickers
-      -- reposted all day; keep one only if someone asked for its prompt.
-      HAVING i.generator <> 'stripped' OR asks > 0
-      ORDER BY asks DESC, posters DESC, sentAt DESC
-    `).all(fromUnix, toUnix);
-    return rows.flatMap((image) => {
-      const source = pictureSource(image.hash);
-      return source === null ? [] : [{ ...image, hasFile: source === "qq" }];
-    });
-  } catch {
-    // An older knowledge.db without these tables simply has no gallery yet.
-    return [];
-  } finally {
-    db.close();
-  }
-};
-
-// Where 简报 → 好图 can show a picture from: QQ's own cache file first
-// (`hasQqFile`), else the copy 画廊 keeps or fetches from the picture store in
-// `db` (the same fallback 咒语库 uses). Checking QQ's cache alone left 好图 at
-// 0 while 全部图片 showed the same pictures. null leaves the picture out:
-// nobody can see it any more, or it was ever sent as a sticker (reaction
-// pictures are not 好图, whatever was said next to them).
-const pictureSourceCheck = (db, hasQqFile) => {
-  const hasPictureTables = db.prepare(
-    "SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name IN ('pictures', 'picture_files')",
-  ).get().count === 2;
-  if (!hasPictureTables) {
-    return (hash) => (hasQqFile(hash) ? "qq" : null);
-  }
-  const isSticker = db.prepare("SELECT 1 FROM pictures WHERE md5 = ? AND sticker = 1 LIMIT 1");
-  const inStore = db.prepare(`SELECT 1 FROM pictures p WHERE p.md5 = ?
-    AND NOT EXISTS (SELECT 1 FROM picture_files f WHERE f.md5 = p.md5 AND f.gone = 1) LIMIT 1`);
-  return (hash) => {
-    const md5 = String(hash).toLowerCase();
-    if (isSticker.get(md5) !== undefined) {
-      return null;
-    }
-    if (hasQqFile(hash)) {
-      return "qq";
-    }
-    return inStore.get(md5) !== undefined ? "store" : null;
-  };
-};
-
-const buildBriefing = ({ db, knowledgeDbPath, watchlist, watchWords = [], nowUnix, extraSelfUins = [], status = {}, pictureSource }) => {
+const buildBriefing = ({ db, knowledgeDbPath, watchlist, watchWords = [], nowUnix, extraSelfUins = [], status = {}, hasQqFile, pictureKinds = null }) => {
   briefingStore.ensureBriefingSchema(db);
   const windowStart = Number(briefingStore.getState(db, "briefing_since", nowUnix - 24 * 3600));
   const watchNames = new Map(watchlist.map((item) => [item.groupId, item.name ?? ""]));
@@ -199,6 +125,8 @@ const buildBriefing = ({ db, knowledgeDbPath, watchlist, watchWords = [], nowUni
   const mentions = messageStore.getMentions(db, { fromUnix: windowStart, toUnix: nowUnix + 60, identity });
   const chunkStats = briefingStore.chunkStatsInWindow(db, windowStart);
 
+  const good = goodPictures(db, { knowledgeDbPath, fromUnix: windowStart, toUnix: nowUnix + 60, hasQqFile, kinds: pictureKinds });
+
   return {
     windowStart,
     now: nowUnix,
@@ -220,7 +148,9 @@ const buildBriefing = ({ db, knowledgeDbPath, watchlist, watchWords = [], nowUni
     // 关注词: where each followed word was said in the window.
     watch: wordHits(db, { fromUnix: windowStart, toUnix: nowUnix + 60, words: watchWords }),
     highlights: crossGroupHighlights(groups),
-    images: popularImages(knowledgeDbPath, windowStart, nowUnix + 60, pictureSource),
+    images: good.images,
+    // 好图 the owner marked 「不是好图」 that would otherwise be listed.
+    hiddenImages: good.hidden,
     groups: groups.map(({ brief, ...group }) => ({
       ...group,
       summary: brief?.summary ?? null,
@@ -231,4 +161,4 @@ const buildBriefing = ({ db, knowledgeDbPath, watchlist, watchWords = [], nowUni
   };
 };
 
-module.exports = { buildBriefing, crossGroupHighlights, interleave, pictureSourceCheck };
+module.exports = { buildBriefing, crossGroupHighlights, interleave };

@@ -569,3 +569,11 @@ html[data-theme="dark"] { --chart-bar: #7fa0d0; }
 .interest-summary { color: var(--muted); }
 .brief-interests .brief-watch-form { display: flex; flex: none; max-width: 640px; }
 .interest-invite { margin: 6px 0 14px; }
+
+/* 好图: the empty line, 「不是好图」 and its way back; 全部图片's AI filter. */
+.brief-good-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 18px; }
+.brief-hidden { margin: 12px 0 0; }
+.brief-hidden-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+.brief-hidden-item { display: grid; gap: 6px; justify-items: center; }
+.brief-hidden-item img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 10px; opacity: .75; }
+.brief-picture-filter { display: flex; gap: 6px; margin: 0 0 10px; }
