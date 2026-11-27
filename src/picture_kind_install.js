@@ -115,8 +115,13 @@ const downloadVerified = async (url, destination, hash, { onBytes = () => {}, is
       digest.update(chunk);
       if (!file.write(chunk)) {
         await new Promise((resolve) => {
-          file.once("drain", resolve);
-          file.once("error", resolve);
+          const done = () => {
+            file.off("drain", done);
+            file.off("error", done);
+            resolve();
+          };
+          file.on("drain", done);
+          file.on("error", done);
         });
       }
       onBytes(chunk.length);

@@ -87,6 +87,23 @@ test("a download is kept only when its hash matches", async () => {
   assert.deepEqual(fs.readdirSync(dir), ["good.bin"]);
 });
 
+test("a large download waits for the disk without piling up listeners", async () => {
+  const dir = scratch("download-big");
+  const chunk = crypto.randomBytes(256 * 1024);
+  const chunks = Array.from({ length: 120 }, () => chunk);
+  const warnings = [];
+  const onWarning = (warning) => warnings.push(warning.name);
+  process.on("warning", onWarning);
+  try {
+    await install.downloadVerified("https://example.invalid/big", path.join(dir, "big.bin"), sha256(Buffer.concat(chunks)), { fetchStream: async () => Readable.from(chunks) });
+    await new Promise((resolve) => setImmediate(resolve));
+  } finally {
+    process.off("warning", onWarning);
+  }
+  assert.equal(fs.statSync(path.join(dir, "big.bin")).size, chunk.length * chunks.length);
+  assert.deepEqual(warnings, []);
+});
+
 test("a cancelled or failed install leaves nothing behind and is not installed", async () => {
   const storeDir = scratch("install");
   await assert.rejects(install.install(storeDir, { fetchStream: async () => { throw new Error("服务器返回 HTTP 503"); } }), /503/u);
