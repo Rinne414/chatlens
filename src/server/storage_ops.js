@@ -17,6 +17,7 @@ const STORAGE_CATEGORIES = new Set([
   "picture-cache",
   "coverage-checkpoints",
   "database-mirror",
+  "picture-kind-model",
   "temporary-files",
   "run-files",
   "reports-exports",
@@ -150,6 +151,7 @@ const storageCatalog = (context) => {
   const removedMediaDir = removedDirFor(knowledgeMediaDir);
   const pictureCacheDir = path.join(storeDir, "pictures");
   const mirrorDir = path.join(storeDir, "db-mirror");
+  const kindModelDir = path.join(storeDir, "models", "picture-kind");
   const accountDir = qqAccountDir(context);
   const temporaryTargets = collectTemporaryTargets(context, false).targets;
   const runCleanupError = cleanableRootError(context, context.config.runsDir, "runsDir");
@@ -335,6 +337,22 @@ const storageCatalog = (context) => {
       cleanupBlockedReason: "后台刷新随时可能在用它。要腾出空间：先在 设置 →「后台与通知」按「停止后台服务」，再手动删除这个文件夹。",
       measurement: "automatic",
     },
+    // Only there after the user downloaded it (设置 → 图片分类).
+    ...(pathExists(kindModelDir) ? [{
+      id: "picture-kind-model",
+      section: "regenerable",
+      label: "图片分类模型",
+      description: "你在 设置 →「图片分类」下载的模型和运行库，用来把群里的图分成作品、截图、照片。已经分好的结果存在消息库里，不在这里。",
+      paths: [kindModelDir],
+      exists: true,
+      openPath: kindModelDir,
+      policy: "keep",
+      policyLabel: "可重新下载",
+      cleanupCategory: null,
+      cleanupImpact: "删掉后新图不再分类，已经分好的保留；之后可以再下载。",
+      cleanupBlockedReason: "在 设置 →「图片分类」里按「删除模型」。",
+      measurement: "automatic",
+    }] : []),
     {
       id: "temporary-files",
       section: "regenerable",
@@ -492,6 +510,9 @@ const categoryMeasurePaths = (context, category) => {
   }
   if (category === "database-mirror") {
     return [path.join(storeDir, "db-mirror")];
+  }
+  if (category === "picture-kind-model") {
+    return [path.join(storeDir, "models", "picture-kind")];
   }
   if (category === "temporary-files") {
     return collectTemporaryTargets(context, false).targets;

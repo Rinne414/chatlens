@@ -118,6 +118,21 @@ test("every storage row on the page can be measured", async (t) => {
   assert.equal((await measureStorageCategory(fixture.context, "database-mirror")).bytes, 47);
 });
 
+test("the downloaded picture classifier is a storage row only once it is there", async (t) => {
+  const fixture = createFixture();
+  t.after(() => fs.rmSync(fixture.paths.toolRoot, { recursive: true, force: true }));
+  populateFixture(fixture.paths);
+  assert.equal(getStorageOverview(fixture.context).items.some((item) => item.id === "picture-kind-model"), false);
+
+  writeSizedFile(path.join(fixture.paths.storeDir, "models", "picture-kind", "vision_model_fp16.onnx"), 59);
+  const row = getStorageOverview(fixture.context).items.find((item) => item.id === "picture-kind-model");
+  assert.equal(row.label, "图片分类模型");
+  assert.equal(row.section, "regenerable");
+  assert.equal(row.cleanupAllowed, false);
+  assert.match(row.cleanupBlockedReason, /图片分类/u);
+  assert.equal((await measureStorageCategory(fixture.context, "picture-kind-model")).bytes, 59);
+});
+
 test("temporary cleanup removes only regenerable data", async (t) => {
   const fixture = createFixture();
   t.after(() => fs.rmSync(fixture.paths.toolRoot, { recursive: true, force: true }));
