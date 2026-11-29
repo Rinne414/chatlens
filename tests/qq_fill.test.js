@@ -2,7 +2,7 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { parseStamp, parseHelperLine, widenRange, extraReadRange } = require("../src/qq_fill");
+const { parseStamp, parseHelperLine, widenRange, extraReadRange, daysOfRange } = require("../src/qq_fill");
 
 // Sunday 2026-11-29 18:00 local time.
 const NOW = new Date(2026, 10, 29, 18, 0, 0);
@@ -60,4 +60,14 @@ test("only the part older than the regular re-read needs an export of its own", 
   assert.equal(extraReadRange(null, lateFrom), null);
   assert.equal(extraReadRange({ fromUnix: lateFrom + 5, toUnix: lateFrom + 900 }, lateFrom), null);
   assert.deepEqual(extraReadRange({ fromUnix: lateFrom - 5000, toUnix: lateFrom + 900 }, lateFrom), { fromUnix: lateFrom - 5000 - 86400, toUnix: lateFrom });
+});
+
+test("the Beijing days a downloaded range touches, newest first", () => {
+  const at = (day, hour) => Date.UTC(2026, 10, day, hour - 8) / 1000;
+  assert.deepEqual(daysOfRange({ fromUnix: at(28, 2), toUnix: at(29, 13) }), ["2026-11-29", "2026-11-28"]);
+  assert.deepEqual(daysOfRange({ fromUnix: at(28, 23), toUnix: at(29, 1) }), ["2026-11-29", "2026-11-28"]);
+  assert.deepEqual(daysOfRange({ fromUnix: at(28, 9), toUnix: at(28, 9) }), ["2026-11-28"]);
+  assert.deepEqual(daysOfRange(null), []);
+  assert.deepEqual(daysOfRange({ fromUnix: 5, toUnix: 1 }), []);
+  assert.equal(daysOfRange({ fromUnix: at(1, 0), toUnix: at(29, 13) }).length, 14);
 });

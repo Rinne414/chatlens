@@ -21,6 +21,7 @@ const { ensureBriefingSchema, getState, setState, redoStats, requeueDeclined } =
 const { REMOTE_LIFETIME_SECONDS, ingestPictures, pendingQqPreviews, copyQqPreview } = require("../picture_store");
 const lateRows = require("../late_rows");
 const qqFill = require("../qq_fill");
+const reviewStore = require("../review_store");
 const { REPAIR_STATE_KEY } = require("../repair_picture_text");
 const { backfillStarts, recordFailedExport } = require("../backfill_replies");
 const engine = require("../briefing_engine");
@@ -135,10 +136,12 @@ const lateReadPlan = (now) => {
   }
 };
 
-// Read through: forget the range, unless 补回来 widened it meanwhile.
+// Read through: forget the range, unless 补回来 widened it meanwhile, and
+// leave it for the next refresh with AI work to summarize.
 const clearFillRange = (fillSaved) => {
   const db = ensureBriefingSchema(messageStore.openStore(common.storeDbPath));
   try {
+    setState(db, qqFill.FILL_SUMMARY_KEY, qqFill.widenRange(getState(db, qqFill.FILL_SUMMARY_KEY, null), fillSaved));
     const current = getState(db, qqFill.FILL_RANGE_KEY, null);
     if (current !== null && current.fromUnix === fillSaved.fromUnix && current.toUnix === fillSaved.toUnix) {
       db.prepare("DELETE FROM app_state WHERE key = ?").run(qqFill.FILL_RANGE_KEY);
@@ -165,6 +168,25 @@ const unstoredExport = (exportPath, targetPath) => {
     }
     common.writeJson(targetPath, part);
     return { path: targetPath, complete };
+  } finally {
+    db.close();
+  }
+};
+
+// What 补回来 brought in lies before each group's last summary, where the
+// regular chunker never looks: queue those days like 回顾 → 补齐 does, so the
+// user does not have to. The chunks are ordinary ones, summarized under the
+// same daily limits as everything else.
+const queueFillSummaries = (now) => {
+  const db = ensureBriefingSchema(messageStore.openStore(common.storeDbPath));
+  try {
+    const range = getState(db, qqFill.FILL_SUMMARY_KEY, null);
+    if (range === null) {
+      return null;
+    }
+    const queued = qqFill.daysOfRange(range).map((day) => reviewStore.backfillDay(db, { day, now }));
+    db.prepare("DELETE FROM app_state WHERE key = ?").run(qqFill.FILL_SUMMARY_KEY);
+    return { chunks: queued.reduce((total, item) => total + item.chunks, 0), messages: queued.reduce((total, item) => total + item.messages, 0) };
   } finally {
     db.close();
   }
@@ -760,6 +782,7 @@ const refreshIn = async (workDir, { config, values, groupIds, starts, earliest, 
     // newer ones beside this refresh (background.js).
     common.progress("ai-start");
   }
+  const fillSummaries = withBriefing ? queueFillSummaries(now) : null;
   const briefing = withBriefing
     ? await timed("briefing", () => runBriefing({ config, groupIds, now, force: values.force === true }))
     : { skipped: syncOnly ? "sync-only" : "disabled" };
@@ -774,6 +797,7 @@ const refreshIn = async (workDir, { config, values, groupIds, starts, earliest, 
     picturesBackfilled,
     // Messages QQ wrote after an earlier refresh had read past their time.
     lateFound,
+    fillSummaries,
     recovery,
     filePreviews,
     fingerprints,

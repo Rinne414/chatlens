@@ -7,6 +7,10 @@
 const DAY_SECONDS = 86400;
 const WEEKDAYS = "日一二三四五六";
 const FILL_RANGE_KEY = "qq_fill_range_v1";
+// The range read in, whose messages still wait for a summary.
+const FILL_SUMMARY_KEY = "qq_fill_summary_v1";
+const BEIJING_OFFSET_SECONDS = 8 * 3600;
+const MAX_SUMMARY_DAYS = 14;
 
 const CLOCK = /(\d{1,2}):(\d{2})(?::\d{2})?\s*$/u;
 const FULL_DATE = /(\d{4})[/\-年.](\d{1,2})[/\-月.](\d{1,2})/u;
@@ -92,4 +96,26 @@ const extraReadRange = (saved, lateFromUnix) => {
   return { fromUnix: saved.fromUnix - DAY_SECONDS, toUnix: lateFromUnix };
 };
 
-module.exports = { parseStamp, parseHelperLine, widenRange, extraReadRange, FILL_RANGE_KEY };
+// The Beijing days (YYYY-MM-DD) a range touches, newest first, at most
+// MAX_SUMMARY_DAYS of them: what a refresh queues for summary after the
+// downloaded messages are in (they lie before the last summary, so the
+// regular chunker never reaches them).
+const daysOfRange = (range) => {
+  if (range === null || !Number.isFinite(range?.fromUnix) || !Number.isFinite(range?.toUnix) || range.fromUnix > range.toUnix) {
+    return [];
+  }
+  const dayOf = (unix) => new Date((unix + BEIJING_OFFSET_SECONDS) * 1000).toISOString().slice(0, 10);
+  const days = [];
+  for (let unix = range.toUnix; days.length < MAX_SUMMARY_DAYS; unix -= DAY_SECONDS) {
+    const day = dayOf(Math.max(unix, range.fromUnix));
+    if (days.at(-1) !== day) {
+      days.push(day);
+    }
+    if (unix <= range.fromUnix) {
+      break;
+    }
+  }
+  return days;
+};
+
+module.exports = { parseStamp, parseHelperLine, widenRange, extraReadRange, daysOfRange, FILL_RANGE_KEY, FILL_SUMMARY_KEY };
