@@ -29,7 +29,7 @@ const FILL_ENDINGS = {
   "qq-not-running": () => "QQ 没开，开着才能补",
   "no-main-window": () => "没找到 QQ 的主窗口：它收在托盘里的话，点一下托盘里的 QQ 图标再试",
   "group-not-found": () => "在 QQ 的会话列表里没找到这个群",
-  "chat-open": () => "QQ 里有聊天窗口开着，补的时候会动到它，所以没开始。关掉聊天窗口再试",
+  "chat-open": () => "QQ 的聊天窗口开着时补不了，关掉后再试",
 };
 const FILL_RETRY_AFTER = new Set(["stopped", "timeout", "no-main-window", "chat-open", "qq-not-running", "could-not-open", "window-closed", "failed"]);
 

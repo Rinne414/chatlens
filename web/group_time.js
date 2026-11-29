@@ -44,8 +44,6 @@ const clockSpan = (startUnix, endUnix) => (endUnix === null || clockOfUnix(endUn
 // every line (owner, 2026-11-29: a button and an explanation on each row was
 // over-explaining).
 const GAP_WHY = "这段时间 QQ 没开或没联网，消息没有下载到这台电脑";
-const GAP_STYLE_KEY = "cc-gap-style";
-const gapLinesShown = () => wallReadPref(GAP_STYLE_KEY, "line") !== "strip";
 
 // The row sits under `day`: the gap's own first day, or the first day shown
 // when it began earlier.
@@ -75,7 +73,7 @@ const topicStartOf = (item) => item.stats?.firstAt ?? item.stats?.startAt ?? nul
 // shown moment goes under that moment's day.
 const daysWithGaps = (timeline, gaps, fromUnix) => {
   const byDay = new Map(timeline.map((day) => [day.day, { day: day.day, items: day.items, gaps: [] }]));
-  for (const gap of gapLinesShown() ? gaps : []) {
+  for (const gap of gaps) {
     const day = dayOfUnix(Math.max(gap.fromAt, fromUnix));
     const entry = byDay.get(day) ?? { day, items: [], gaps: [] };
     byDay.set(day, { ...entry, gaps: [...entry.gaps, gap] });
@@ -126,7 +124,7 @@ const briefRows = (items, gaps, brief) => {
   const from = Number.isFinite(brief.windowStart) ? brief.windowStart : 0;
   return [
     ...items.map((item) => ({ at: hktToUnix(item.start), item })),
-    ...(gapLinesShown() ? gaps : []).filter((gap) => gap.toAt > from && gap.fromAt < to).map((gap) => ({ at: gap.fromAt, gap })),
+    ...gaps.filter((gap) => gap.toAt > from && gap.fromAt < to).map((gap) => ({ at: gap.fromAt, gap })),
   ].sort((left, right) => (right.at ?? 0) - (left.at ?? 0));
 };
 
