@@ -8,7 +8,6 @@
    with two topics reads as "the rest was not received", not as a quiet day. */
 
 const GROUP_WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
-const DAY_STRIP_KEY = "cc-group-day-strip";
 const GAP_HOUR_SHARE = 0.5;
 
 const dayOfUnix = (unix) => unixToHkt(unix).slice(0, 10);
@@ -91,8 +90,6 @@ const dayRows = (day, items, order, partial) => {
 };
 
 /* --- the day at a glance: 24 hours, how busy, and what was not received --- */
-
-const dayStripOn = () => wallReadPref(DAY_STRIP_KEY, "0") === "1";
 
 const gapShareOfHour = (gaps, hourStart) => gaps.reduce((share, gap) =>
   share + Math.max(0, Math.min(gap.toAt, hourStart + 3600) - Math.max(gap.fromAt, hourStart)) / 3600, 0);

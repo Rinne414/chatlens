@@ -440,7 +440,7 @@ const groupTopicDay = (day, data) => {
   const ordered = topicOrder() === "newest" ? day.items : [...day.items].reverse();
   const items = open ? ordered : ordered.slice(0, TOPICS_PER_DAY);
   return el("div", { class: "gp-day" },
-    groupDayHeading(day.day, dayStripOn() ? dayStrip(day.day, data.hourly, data.gaps, stripPeak(data.hourly)) : null),
+    groupDayHeading(day.day, dayStrip(day.day, data.hourly ?? [], data.gaps ?? [], stripPeak(data.hourly ?? []))),
     el("ol", {}, dayRows(day, items, topicOrder(), items.length < day.items.length).map((row) => el("li", {}, row.gap ? gapRow(row.gap, day.day) : topicRow(row.topic)))),
     day.items.length > TOPICS_PER_DAY && !open
       ? el("button", {
