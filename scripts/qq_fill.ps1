@@ -137,22 +137,24 @@ if ($processes.Count -eq 0) { Send-Result "qq-not-running"; exit 0 }
 $pids = New-Object 'System.Collections.Generic.HashSet[uint32]'
 $processes | ForEach-Object { [void]$pids.Add([uint32]$_.Id) }
 
-# The main window is the one that holds the conversation list.
-$main = [IntPtr]::Zero; $list = $null
+# The main window holds the conversation list and no chat. A chat window
+# (one group, or several merged as tabs) has a short conversation list of its
+# own beside the messages, so the list alone does not tell them apart.
+$main = [IntPtr]::Zero; $list = $null; $chatWindowOpen = $false
 $tops = [QqWin]::Tops($pids)
+$listCondition = New-Object System.Windows.Automation.PropertyCondition($AE::ClassNameProperty, "q-scroll-view scroll-view--memory scroll-view--show-scrollbar recent-contact-list recent-contact-default-theme-list")
+$messagesCondition = New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, "ml-root")
 foreach ($top in $tops) {
-  $found = $AE::FromHandle($top).FindFirst($Scope::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::ClassNameProperty, "q-scroll-view scroll-view--memory scroll-view--show-scrollbar recent-contact-list recent-contact-default-theme-list")))
-  if ($null -eq $found) {
-    $found = $AE::FromHandle($top).FindFirst($Scope::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, "会话列表")))
-  }
-  if ($null -ne $found) { $main = $top; $list = $found; break }
+  $element = $AE::FromHandle($top)
+  if ($null -ne $element.FindFirst($Scope::Descendants, $messagesCondition)) { $chatWindowOpen = $true; continue }
+  $found = $element.FindFirst($Scope::Descendants, $listCondition)
+  if ($null -ne $found -and $main -eq [IntPtr]::Zero) { $main = $top; $list = $found }
 }
+# A chat window the user has open is theirs. With one open, QQ may also put
+# the group in it as a tab instead of a window of its own, which could not be
+# parked off screen: leave everything as it is.
+if ($chatWindowOpen) { Send-Result "chat-open"; exit 0 }
 if ($main -eq [IntPtr]::Zero) { Send-Result "no-main-window"; exit 0 }
-
-# A chat window of this group the user already has open is theirs: leave it.
-foreach ($top in $tops) {
-  if ($top -ne $main -and (Test-NameMatch ([QqWin]::TitleOf($top)) $groupName)) { Send-Result "chat-open"; exit 0 }
-}
 
 $offscreenX = [QqWin]::GetSystemMetrics(76) + [QqWin]::GetSystemMetrics(78) + 200
 $mainWasMinimized = [QqWin]::IsIconic($main)
