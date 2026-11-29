@@ -20,6 +20,7 @@ const messageStore = require("../message_store");
 const { ensureBriefingSchema, getState, setState, redoStats, requeueDeclined } = require("../briefing_store");
 const { REMOTE_LIFETIME_SECONDS, ingestPictures, pendingQqPreviews, copyQqPreview } = require("../picture_store");
 const lateRows = require("../late_rows");
+const qqFill = require("../qq_fill");
 const { REPAIR_STATE_KEY } = require("../repair_picture_text");
 const { backfillStarts, recordFailedExport } = require("../backfill_replies");
 const engine = require("../briefing_engine");
@@ -123,7 +124,25 @@ const ingestPictureBackfill = (filePath, groupIds) => {
 const lateReadPlan = (now) => {
   const db = ensureBriefingSchema(messageStore.openStore(common.storeDbPath));
   try {
-    return { recovery: lateRows.recoverySlice(getState(db, lateRows.RECOVERY_KEY, null), now) };
+    return {
+      recovery: lateRows.recoverySlice(getState(db, lateRows.RECOVERY_KEY, null), now),
+      // What 补回来 made QQ download (src/server/qq_fill_ops.js): old messages
+      // the 48-hour re-read may not reach.
+      fillSaved: getState(db, qqFill.FILL_RANGE_KEY, null),
+    };
+  } finally {
+    db.close();
+  }
+};
+
+// Read through: forget the range, unless 补回来 widened it meanwhile.
+const clearFillRange = (fillSaved) => {
+  const db = ensureBriefingSchema(messageStore.openStore(common.storeDbPath));
+  try {
+    const current = getState(db, qqFill.FILL_RANGE_KEY, null);
+    if (current !== null && current.fromUnix === fillSaved.fromUnix && current.toUnix === fillSaved.toUnix) {
+      db.prepare("DELETE FROM app_state WHERE key = ?").run(qqFill.FILL_RANGE_KEY);
+    }
   } finally {
     db.close();
   }
@@ -601,10 +620,12 @@ const refreshIn = async (workDir, { config, values, groupIds, starts, earliest, 
   const replyStartsPath = path.join(workDir, "reply-starts.json");
   const replyExportPath = path.join(workDir, "reply-export.json");
   let replyBackfill = null;
-  const { recovery } = lateReadPlan(now);
+  const { recovery, fillSaved } = lateReadPlan(now);
+  const fillRange = qqFill.extraReadRange(fillSaved, now - lateRows.LATE_REREAD_SECONDS);
   const lateExports = [
     { name: "late", fromUnix: now - lateRows.LATE_REREAD_SECONDS, toUnix: now },
     recovery === null ? null : { name: "recovery", ...recovery },
+    fillRange === null ? null : { name: "fill", ...fillRange },
   ].filter((item) => item !== null).map((item) => ({ ...item, exportPath: path.join(workDir, `${item.name}-export.json`) }));
   common.writeJson(startsPath, starts);
   const env = { NTQQ_DB_KEY: readSecretSync("ntqqKey"), QQ_GROUP_STARTS_JSON: startsPath };
@@ -690,6 +711,7 @@ const refreshIn = async (workDir, { config, values, groupIds, starts, earliest, 
   // After the regular ingest, so only what it did not bring is left.
   const lateFound = {};
   const lateIngested = [];
+  const lateRead = new Set();
   for (const late of lateExports) {
     const unstored = unstoredExport(late.exportPath, path.join(workDir, `${late.name}-unstored.json`));
     const stored = unstored?.path ? await timed(`${late.name}Ingest`, () => common.runNodeScript("ingest_store.js", [
@@ -699,9 +721,15 @@ const refreshIn = async (workDir, { config, values, groupIds, starts, earliest, 
       lateFound[late.name] = Number(/inserted=(\d+)/u.exec(stored.stdout)?.[1] ?? 0);
       lateIngested.push(unstored.path);
     }
-    if (late.name === "recovery" && unstored !== null && (stored === null || stored.code === 0)) {
+    if (unstored !== null && (stored === null || stored.code === 0)) {
+      lateRead.add(late.name);
+    }
+    if (late.name === "recovery" && lateRead.has("recovery")) {
       saveRecoveryProgress(late, now, unstored.complete);
     }
+  }
+  if (fillSaved !== null && lateRead.has("late") && (fillRange === null || lateRead.has("fill"))) {
+    clearFillRange(fillSaved);
   }
   if (fs.existsSync(replyExportPath)) {
     const backfill = await timed("replyBackfill", () => common.runNodeScript("backfill_replies.js", [replyExportPath, common.storeDbPath], { env }));

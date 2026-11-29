@@ -31,6 +31,7 @@ const galleryOps = require("./gallery_ops");
 const railOps = require("./rail_ops");
 const groupOps = require("./group_ops");
 const topicThingsOps = require("./topic_things_ops");
+const qqFillOps = require("./qq_fill_ops");
 const briefThingsOps = require("./brief_things_ops");
 const vaultOps = require("./vault_ops");
 const picturePass = require("./picture_pass");
@@ -379,6 +380,21 @@ const handleApi = async (request, response, url, { remote = false } = {}) => {
 
     if (request.method === "GET" && url.pathname === "/api/inbox-extras") {
       sendJson(response, 200, railOps.getInboxExtras(url.searchParams.get("groupIds")));
+      return;
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/qq-fill") {
+      sendJson(response, 200, await qqFillOps.getStatus());
+      return;
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/qq-fill/start") {
+      sendJson(response, 200, await qqFillOps.start(await readBody(request)));
+      return;
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/qq-fill/stop") {
+      sendJson(response, 200, await qqFillOps.stop());
       return;
     }
 
@@ -1323,6 +1339,7 @@ let httpServer = null;
 
 function shutdown() {
   background.stop();
+  qqFillOps.shutdown();
   pictureKinds.stopClassifying();
   picturePass.stop();
   remoteGateway.stop();

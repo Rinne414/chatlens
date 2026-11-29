@@ -145,6 +145,9 @@ const loadGroupPage = async (groupId) => {
       return;
     }
     replaceGroupPage({ data, loading: false });
+    if ((data.gaps ?? []).length > 0) {
+      loadFillStatus();
+    }
   } catch (error) {
     if (!groupRequestIsCurrent(groupId, rangeChoice)) {
       return;

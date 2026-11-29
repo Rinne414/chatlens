@@ -55,6 +55,7 @@ const gapRow = (gap, day) => {
       el("span", { class: "gp-gap-facts" },
         beganEarlier ? `从 ${shortDay(dayOfUnix(gap.fromAt))} ${clockOfUnix(gap.fromAt)} 起` : `${gap.open ? "至少到" : "到"} ${momentFromDay(day, gap.toAt)}`,
         ` · 约 ${briefNumber(gap.missing)} 条`),
+      fillControls(gap),
       el("button", { class: "kb-facet-more gp-gap-how", type: "button", "aria-expanded": String(open), onclick: () => toggleGroupExpanded(id) }, open ? "收起" : "为什么")),
     open ? el("div", { class: "gp-gap-help" }, el("p", {}, GAP_WHY)) : null);
 };
