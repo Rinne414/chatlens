@@ -38,27 +38,33 @@ const clockSpan = (startUnix, endUnix) => (endUnix === null || clockOfUnix(endUn
 
 /* --- a stretch QQ did not store --- */
 
-// Why, in one sentence. It does not send the reader into QQ to scroll (owner,
-// 2026-11-29: the program exists so nobody has to open QQ).
-const GAP_WHY = "QQ 没开或没联网的时候收不到消息，ChatLens 只读得到 QQ 收到的。";
+// A stretch nothing was received for reads as a quiet line between the
+// topics: when, and about how many. Why (the tooltip) and what can be done
+// about it (the section's one control, group_fill.js) are said once, not on
+// every line (owner, 2026-11-29: a button and an explanation on each row was
+// over-explaining).
+const GAP_WHY = "这段时间 QQ 没开或没联网，消息没有下载到这台电脑";
+const GAP_STYLE_KEY = "cc-gap-style";
+const gapLinesShown = () => wallReadPref(GAP_STYLE_KEY, "line") !== "strip";
 
 // The row sits under `day`: the gap's own first day, or the first day shown
 // when it began earlier.
 const gapRow = (gap, day) => {
-  const id = `gap-${gap.fromAt}`;
-  const open = app.groupPage.expanded.has(id);
   const beganEarlier = dayOfUnix(gap.fromAt) !== day;
-  return el("div", { class: "gp-gap" },
-    el("span", { class: "gp-gap-time" }, beganEarlier ? `到 ${clockOfUnix(gap.toAt)}` : `${clockOfUnix(gap.fromAt)} 起`),
+  const from = beganEarlier ? `${shortDay(dayOfUnix(gap.fromAt))} ${clockOfUnix(gap.fromAt)}` : clockOfUnix(gap.fromAt);
+  return el("div", { class: "gp-gap", title: GAP_WHY },
+    el("span", { class: "gp-gap-time" }, `${from}–${momentFromDay(day, gap.toAt)}`),
     el("span", { class: "gp-gap-main" },
-      el("strong", {}, "QQ 没收到这段消息"),
-      el("span", { class: "gp-gap-facts" },
-        beganEarlier ? `从 ${shortDay(dayOfUnix(gap.fromAt))} ${clockOfUnix(gap.fromAt)} 起` : `${gap.open ? "至少到" : "到"} ${momentFromDay(day, gap.toAt)}`,
-        ` · 约 ${briefNumber(gap.missing)} 条`),
-      fillControls(gap),
-      el("button", { class: "kb-facet-more gp-gap-how", type: "button", "aria-expanded": String(open), onclick: () => toggleGroupExpanded(id) }, open ? "收起" : "为什么")),
-    open ? el("div", { class: "gp-gap-help" }, el("p", {}, GAP_WHY)) : null);
+      el("span", { class: "gp-gap-mark", "aria-hidden": "true" }),
+      "没收到",
+      el("span", { class: "gp-gap-facts" }, `约 ${briefNumber(gap.missing)} 条`)));
 };
+
+// Once per section: how much is missing in the shown range, and the control.
+const gapSummary = (gaps) => (gaps.length === 0 ? null : el("div", { class: "gp-gap-summary", title: GAP_WHY },
+  el("span", { class: "gp-gap-mark", "aria-hidden": "true" }),
+  el("span", {}, `没收到 ${gaps.length} 段 · 约 ${briefNumber(gaps.reduce((total, gap) => total + gap.missing, 0))} 条`),
+  fillControls(Math.min(...gaps.map((gap) => gap.fromAt)))));
 
 /* --- 在聊什么: days of topics with the gaps between them --- */
 
@@ -69,7 +75,7 @@ const topicStartOf = (item) => item.stats?.firstAt ?? item.stats?.startAt ?? nul
 // shown moment goes under that moment's day.
 const daysWithGaps = (timeline, gaps, fromUnix) => {
   const byDay = new Map(timeline.map((day) => [day.day, { day: day.day, items: day.items, gaps: [] }]));
-  for (const gap of gaps) {
+  for (const gap of gapLinesShown() ? gaps : []) {
     const day = dayOfUnix(Math.max(gap.fromAt, fromUnix));
     const entry = byDay.get(day) ?? { day, items: [], gaps: [] };
     byDay.set(day, { ...entry, gaps: [...entry.gaps, gap] });
@@ -120,7 +126,7 @@ const briefRows = (items, gaps, brief) => {
   const from = Number.isFinite(brief.windowStart) ? brief.windowStart : 0;
   return [
     ...items.map((item) => ({ at: hktToUnix(item.start), item })),
-    ...gaps.filter((gap) => gap.toAt > from && gap.fromAt < to).map((gap) => ({ at: gap.fromAt, gap })),
+    ...(gapLinesShown() ? gaps : []).filter((gap) => gap.toAt > from && gap.fromAt < to).map((gap) => ({ at: gap.fromAt, gap })),
   ].sort((left, right) => (right.at ?? 0) - (left.at ?? 0));
 };
 

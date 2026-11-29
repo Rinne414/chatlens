@@ -472,6 +472,7 @@ const groupTimeline = (data) => {
         ? "这段时间还没有 AI 总结。后台攒够消息后会自动总结，也可以在「回顾」补齐某一天。"
         : "这段时间还没有 AI 总结。后台刷新或自动 AI 总结关着（在「设置 → 后台与通知」打开），不会自动总结；可以在「回顾」补齐某一天。"))
       : null,
+    gapSummary((data.gaps ?? []).filter((gap) => gap.toAt > data.range.fromUnix)),
     timeline.length > 0 && topicMode() === "things" ? thingsSection(timeline) : byTime());
 };
 

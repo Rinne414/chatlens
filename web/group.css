@@ -166,15 +166,15 @@ button.gp-topic { grid-template-columns: 84px minmax(0, 1fr); }
 .gp-day-near { color: var(--muted); font-weight: 400; }
 .gp-brief-days { display: grid; gap: 10px; }
 .gp-brief-day .gp-day-head { margin: 0 0 2px; padding-left: 8px; }
-.gp-gap { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 2px 10px; align-items: baseline; margin: 3px 0; padding: 7px 8px; border-radius: 8px; background: var(--warn-soft); font-size: 13.5px; }
-.gp-brief-day .gp-gap { grid-template-columns: 8em minmax(0, 1fr); gap: 2px 12px; }
-.gp-gap-time { color: var(--warn); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.gp-gap-main { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
-.gp-gap-main strong { color: var(--warn); font-size: 13.5px; }
-.gp-gap-facts { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.gp-gap .gp-gap-how { margin: 0; font-size: 12.5px; }
-.gp-gap-help { grid-column: 2; display: grid; gap: 4px; margin-top: 4px; color: var(--ink); }
-.gp-gap-help p { margin: 0; font-size: 13px; line-height: 1.6; max-width: 56em; }
+.gp-gap { display: grid; grid-template-columns: minmax(84px, auto) minmax(0, 1fr); gap: 2px 10px; align-items: center; padding: 3px 8px; color: var(--muted); font-size: 12px; }
+.gp-brief-day .gp-gap { grid-template-columns: minmax(8em, auto) minmax(0, 1fr); gap: 2px 12px; }
+.gp-gap-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gp-gap-main { display: flex; gap: 6px; align-items: center; }
+.gp-gap-main::after { content: ""; flex: 1; height: 1px; margin-left: 4px; background: var(--line); }
+.gp-gap-facts { font-variant-numeric: tabular-nums; }
+.gp-gap-mark { flex: none; width: 10px; height: 10px; border-radius: 2px; background: repeating-linear-gradient(135deg, var(--warn) 0 2px, var(--warn-soft) 2px 4px); }
+.gp-gap-summary { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin: 2px 0 10px; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.gp-gap-fill-x { margin: 0; padding: 0 4px; font-size: 14px; line-height: 1; }
 .gp-strip { display: grid; grid-template-columns: repeat(24, 9px); gap: 1px; margin-left: auto; padding-bottom: 11px; }
 .gp-strip-hour { position: relative; height: 12px; border-radius: 2px; background: var(--line); }
 .gp-strip-hour.some { background: var(--accent); opacity: var(--level, 1); }
@@ -187,6 +187,5 @@ button.gp-topic { grid-template-columns: 84px minmax(0, 1fr); }
 .gp-gap-fill-btn { padding: 2px 10px; font-size: 12.5px; }
 @media (max-width: 900px) {
   .gp-gap, .gp-brief-day .gp-gap { grid-template-columns: 1fr; }
-  .gp-gap-help { grid-column: 1; }
   .gp-strip { margin-left: 0; }
 }

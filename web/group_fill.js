@@ -14,7 +14,7 @@ const FILL_RELOAD_MS = 60 * 1000;
 const FILL_RELOAD_TRIES = 25;
 const FILL_BUTTON_TITLE = "在屏幕外打开这个群往上翻，让 QQ 把这段下载回来。不动你的鼠标和键盘，随时能停；QQ 里这个群的未读数会清掉。";
 
-const groupFill = { status: null, error: "", pollTimer: null, reloadTimer: null, reloadsLeft: 0 };
+const groupFill = { status: null, error: "", putAway: null, pollTimer: null, reloadTimer: null, reloadsLeft: 0 };
 
 const fillJob = () => groupFill.status?.job ?? null;
 const fillJobHere = () => (fillJob()?.groupId === app.groupPage.groupId ? fillJob() : null);
@@ -104,7 +104,20 @@ const fillButton = (fromAt, label, disabledWhy = "") => el("button", {
   onclick: () => startFill(fromAt),
 }, label);
 
-// What one gap row shows beside its facts.
+// How a run ended stays until the reader puts it away or starts another.
+const fillPutAway = () => el("button", {
+  class: "kb-facet-more gp-gap-fill-x",
+  type: "button",
+  title: "知道了",
+  "aria-label": "知道了",
+  onclick: () => {
+    groupFill.error = "";
+    groupFill.putAway = fillJob()?.finishedAt ?? null;
+    redrawFillControls();
+  },
+}, "×");
+
+// The section's one control, beside how much is missing.
 const fillParts = (fromAt) => {
   const status = groupFill.status;
   if (status === null || !status.supported) {
@@ -124,12 +137,13 @@ const fillParts = (fromAt) => {
     return [fillButton(fromAt, "补回来", "正在补另一个群，等它好了再点")];
   }
   if (groupFill.error !== "") {
-    return [el("span", { class: "gp-gap-fill-now" }, groupFill.error), fillButton(fromAt, "再试")];
+    return [el("span", { class: "gp-gap-fill-now" }, groupFill.error), fillButton(fromAt, "再试"), fillPutAway()];
   }
-  if (job !== null && fromAt >= job.targetAt) {
+  if (job !== null && job.finishedAt !== groupFill.putAway) {
     return [
       el("span", { class: "gp-gap-fill-now" }, fillEnding(job)),
       FILL_RETRY_AFTER.has(job.status) ? fillButton(fromAt, job.status === "stopped" || job.status === "timeout" ? "接着补" : "再试") : null,
+      fillPutAway(),
     ];
   }
   if (status.qqRunning === false) {
@@ -138,7 +152,7 @@ const fillParts = (fromAt) => {
   return [fillButton(fromAt, "补回来")];
 };
 
-const fillControls = (gap) => el("span", { class: "gp-gap-fill", dataset: { from: String(gap.fromAt) } }, fillParts(gap.fromAt));
+const fillControls = (fromAt) => el("span", { class: "gp-gap-fill", dataset: { from: String(fromAt) } }, fillParts(fromAt));
 
 const redrawFillControls = () => {
   for (const node of document.querySelectorAll(".gp-gap-fill")) {
