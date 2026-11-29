@@ -8,7 +8,7 @@
    until the next one (per browser: localStorage). */
 
 // v0.0.20 used "2026-09-30" and came out the same day: a date would not do.
-const WHATS_NEW_RELEASE = "v0.0.34";
+const WHATS_NEW_RELEASE = "v0.0.35";
 const WHATS_NEW_KEY = "cc-whats-new-seen";
 const WHATS_NEW_FLASH_MS = 2400;
 const WHATS_NEW_GIVE_UP_MS = 4000;
@@ -20,7 +20,7 @@ const WHATS_NEW = [
   { title: "好图现在看有没有人回应", detail: "简报的「好图」现在是有人回应的图：有人求咒语、要原图、两个人以上回复、或被别人转发。每张图上写着原因。表情包不算。", view: "brief", selector: ".brief-picture-tabs" },
   { title: "不是好图就拿掉", detail: "好图里点「多选」，选中后按「不是好图」，它就不再出现；拿错了可以撤销，下面也能把标过的放回来。", view: "brief", selector: ".brief-picture-actions" },
   { title: "全部图片里只看 AI 图", detail: "简报「全部图片」多了「只看 AI 图」：只留带生成参数的图。", view: "brief", selector: ".brief-picture-tabs" },
-  { title: "没收到的消息会标出来，还能补回来", detail: "电脑或 QQ 没开的那段时间，群页会写「QQ 没收到这段消息」和大约缺多少条。QQ 开着时按「补回来」，程序让 QQ 在屏幕外把这段下载回来，不占你的鼠标键盘，随时能停；补回来的会自动总结。只支持 Windows。", view: "group", selector: ".gp-gap" },
+  { title: "没收到的消息会标出来，还能补回来", detail: "电脑或 QQ 没开的那段时间，群页会有一条灰色的细线，写着几点到几点、大约没收到多少条。「在聊什么」最上面有一个「补回来」：QQ 开着、聊天窗口都关掉时按一下，程序让 QQ 在屏幕外把这段下载回来，不占你的鼠标键盘，随时能停；补回来的会自动总结。只支持 Windows。", view: "group", selector: ".gp-gap" },
   { title: "群页的时间更好读", detail: "「在聊什么」每天的日期只写一次，旁边一条 24 小时的小条：颜色深浅是那个小时的消息量，斜纹是没收到的。过了零点的话题归到它自己那天。", view: "group", selector: ".gp-day-head" },
   { title: "图片分类（要自己下载）", detail: "设置里按一下「下载」（约 278 MB），程序就能在这台电脑上把群里的图分成作品、截图、照片，好图默认只看作品。不下载也不影响别的功能。", view: "settings", selector: "[data-testid='picture-kinds-card']" },
 ];
