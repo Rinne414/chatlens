@@ -401,39 +401,21 @@ const briefMoment = (unix) => {
   return `${hkt.slice(0, 10) === todayDay() ? "今天" : shortDay(hkt.slice(0, 10))} ${hkt.slice(11, 16)}`;
 };
 
-// "21:53–22:54", with the day when it is not today.
-const briefMomentSpan = (item) => {
-  const start = hktToUnix(item.start);
-  const end = hktToUnix(item.end);
-  if (start === null) {
-    return "";
-  }
-  const from = briefMoment(start);
-  return end === null || end === start ? from : `${from}–${unixToHkt(end).slice(11, 16)}`;
+// The brief's own timeline, newest first and by day (group_time.js): one line
+// per stretch of the chat, and one per stretch QQ did not store.
+const groupBriefTimeline = (brief, gaps) => {
+  const rows = briefRows(brief.timeline ?? [], gaps, brief);
+  return rows.length === 0 ? null : el("div", { class: "gp-brief-timeline" },
+    el("span", { class: "gp-label" }, "按时间（点一段跳到那里的消息）"),
+    expandable("briefTimeline", rows, BRIEF_TIMELINE_PREVIEW, briefDays, "段"));
 };
-
-// The brief's own timeline, newest first: one line per stretch of the chat.
-const groupBriefTimeline = (items) => (items.length === 0 ? null : el("div", { class: "gp-brief-timeline" },
-  el("span", { class: "gp-label" }, "按时间（点一段跳到那里的消息）"),
-  expandable("briefTimeline", [...items].reverse(), BRIEF_TIMELINE_PREVIEW, (shown) => el("ol", {}, shown.map((item) => {
-    const start = hktToUnix(item.start);
-    return el("li", {}, el(start === null ? "div" : "button", {
-      class: "gp-brief-moment",
-      type: start === null ? undefined : "button",
-      title: item.summary,
-      onclick: start === null ? undefined : () => openGroupChatAt(start),
-    },
-    el("span", { class: "gp-brief-moment-time" }, briefMomentSpan(item)),
-    el("strong", {}, item.title),
-    item.summary ? el("span", { class: "gp-brief-moment-sum" }, item.summary) : null));
-  })), "段")));
 
 // The group's part of the home briefing: from the last 看完了 to its last
 // merge, whatever range the page shows, so it says so. It only describes
 // "now", so it shows only while the range reaches today. The summary reads
 // as a short lead with the rest behind 「展开全文」, then the same stretch by
 // time (one long paragraph was hard to read, and grows with the window).
-const groupBrief = (brief) => {
+const groupBrief = (brief, gaps) => {
   if (brief === null || brief.summary === "" || groupRangeDays().toDay !== todayDay()) {
     return null;
   }
@@ -448,34 +430,47 @@ const groupBrief = (brief) => {
     full ? paragraphs.map((paragraph) => el("p", {}, paragraph)) : null,
     paragraphs.length === 0 ? null : el("button", { class: "kb-facet-more gp-brief-more", type: "button", onclick: () => toggleGroupExpanded("briefFull") },
       full ? "收起" : `展开全文（还有 ${paragraphs.length} 段）`),
-    groupBriefTimeline(brief.timeline ?? []),
+    groupBriefTimeline(brief, gaps),
     brief.topics.length === 0 ? null : el("div", { class: "brief-group-topics" }, brief.topics.map((topic) => el("span", { class: "tag plain" }, topic))));
 };
 
 // Rows and the topic detail live in group_topic.js.
-const groupTimeline = (timeline) => el("section", { class: "card gp-section" },
-  el("div", { class: "gp-section-head" },
-    el("h3", {}, "在聊什么", el("span", { class: "kb-meta" }, "　点一条看这段的全部消息")),
-    timeline.length > 0 ? el("div", { class: "gp-section-tools" }, topicModeSwitch(), topicMode() === "time" ? topicOrderSwitch() : null) : null),
-  timeline.length === 0
-    ? el("p", { class: "kb-meta" }, linked(briefAutoSummaryOn(briefState.data)
-      ? "这段时间还没有 AI 总结。后台攒够消息后会自动总结，也可以在「回顾」补齐某一天。"
-      : "这段时间还没有 AI 总结。后台刷新或自动 AI 总结关着（在「设置 → 后台与通知」打开），不会自动总结；可以在「回顾」补齐某一天。"))
-    : topicMode() === "things"
-      ? thingsSection(timeline)
-      : orderedTimeline(timeline).map((day) => el("div", { class: "gp-day" },
-      el("h4", {}, shortDay(day.day)),
-      el("ol", {}, (app.groupPage.openDays.has(day.day) ? day.items : day.items.slice(0, TOPICS_PER_DAY)).map((item) => el("li", {}, topicRow(item)))),
-      day.items.length > TOPICS_PER_DAY && !app.groupPage.openDays.has(day.day)
-        ? el("button", {
-          class: "kb-facet-more",
-          type: "button",
-          onclick: () => {
-            replaceGroupPage({ openDays: new Set([...app.groupPage.openDays, day.day]) });
-            renderGroupView();
-          },
-        }, `这天还有 ${day.items.length - TOPICS_PER_DAY} 个话题`)
-        : null)));
+const groupTopicDay = (day, data) => {
+  const open = app.groupPage.openDays.has(day.day);
+  const ordered = topicOrder() === "newest" ? day.items : [...day.items].reverse();
+  const items = open ? ordered : ordered.slice(0, TOPICS_PER_DAY);
+  return el("div", { class: "gp-day" },
+    groupDayHeading(day.day, dayStripOn() ? dayStrip(day.day, data.hourly, data.gaps, stripPeak(data.hourly)) : null),
+    el("ol", {}, dayRows(day, items, topicOrder(), items.length < day.items.length).map((row) => el("li", {}, row.gap ? gapRow(row.gap, day.day) : topicRow(row.topic)))),
+    day.items.length > TOPICS_PER_DAY && !open
+      ? el("button", {
+        class: "kb-facet-more",
+        type: "button",
+        onclick: () => {
+          replaceGroupPage({ openDays: new Set([...app.groupPage.openDays, day.day]) });
+          renderGroupView();
+        },
+      }, `这天还有 ${day.items.length - TOPICS_PER_DAY} 个话题`)
+      : null);
+};
+
+// Days of topics, with the stretches QQ did not store between them
+// (group_time.js). 重要的事 keeps its own list.
+const groupTimeline = (data) => {
+  const timeline = data.timeline;
+  const days = daysWithGaps(timeline, data.gaps ?? [], data.range.fromUnix);
+  const byTime = () => (topicOrder() === "newest" ? days : [...days].reverse()).map((day) => groupTopicDay(day, data));
+  return el("section", { class: "card gp-section" },
+    el("div", { class: "gp-section-head" },
+      el("h3", {}, "在聊什么", el("span", { class: "kb-meta" }, "　点一条看这段的全部消息")),
+      timeline.length > 0 ? el("div", { class: "gp-section-tools" }, topicModeSwitch(), topicMode() === "time" ? topicOrderSwitch() : null) : null),
+    timeline.length === 0
+      ? el("p", { class: "kb-meta" }, linked(briefAutoSummaryOn(briefState.data)
+        ? "这段时间还没有 AI 总结。后台攒够消息后会自动总结，也可以在「回顾」补齐某一天。"
+        : "这段时间还没有 AI 总结。后台刷新或自动 AI 总结关着（在「设置 → 后台与通知」打开），不会自动总结；可以在「回顾」补齐某一天。"))
+      : null,
+    timeline.length > 0 && topicMode() === "things" ? thingsSection(timeline) : byTime());
+};
 
 const groupNewThings = (items) => items.length === 0 ? null : el("section", { class: "card gp-section" },
   el("h3", {}, "新东西", el("span", { class: "kb-meta" }, `　${briefNumber(items.length)} 条`)),
@@ -633,9 +628,9 @@ const renderGroupView = () => {
   const data = page.data;
   const section = groupRelations(data);
   const pageClass = `gp-page ${page.loading ? "is-loading" : ""}`;
-  const before = [groupHeader(data), groupBrief(data.brief)].filter(Boolean);
+  const before = [groupHeader(data), groupBrief(data.brief, data.gaps ?? [])].filter(Boolean);
   const grid = el("div", { class: "gp-grid" },
-    el("div", { class: "gp-col" }, groupTimeline(data.timeline), groupQa(data.qa), groupNewThings(data.newThings), groupLinks(data.links)),
+    el("div", { class: "gp-col" }, groupTimeline(data), groupQa(data.qa), groupNewThings(data.newThings), groupLinks(data.links)),
     el("div", { class: "gp-col" }, groupActivity(data), groupPeople(data), groupAigc(data)));
   // The map is already on screen: rebuild the text around it, don't pull the
   // SVG out. Re-inserting a crowded graph flashes every avatar.

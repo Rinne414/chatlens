@@ -9,6 +9,7 @@ const { hktToUnix } = require("./review_store");
 const { relationMap } = require("./group_relations");
 const { withTopicStats } = require("./topic_stats");
 const { KNOWN_STICKER } = require("./picture_store");
+const { messageGaps } = require("./message_gaps");
 
 const DAY_SECONDS = 86400;
 const BEIJING_OFFSET_SECONDS = 8 * 3600;
@@ -58,6 +59,25 @@ const dailyActivity = (db, groupId, { fromUnix, toUnix }) => {
     const row = byDay.get(day);
     return { day, text: row?.text ?? 0, media: row?.media ?? 0 };
   });
+};
+
+// Messages per hour of each Beijing day in the range that has any, for the
+// day strips of the topic list: [{ day, hours: [24 counts] }].
+const hourlyActivity = (db, groupId, { fromUnix, toUnix }) => {
+  const rows = db.prepare(`
+    SELECT strftime('%Y-%m-%d', sent_at + ${BEIJING_OFFSET_SECONDS}, 'unixepoch') AS day,
+           CAST(strftime('%H', sent_at + ${BEIJING_OFFSET_SECONDS}, 'unixepoch') AS INTEGER) AS hour,
+           COUNT(*) AS count
+    FROM messages WHERE group_id = ? AND sent_at >= ? AND sent_at < ?
+    GROUP BY day, hour
+  `).all(groupId, fromUnix, toUnix);
+  const byDay = new Map();
+  for (const row of rows) {
+    const hours = byDay.get(row.day) ?? Array.from({ length: 24 }, () => 0);
+    hours[row.hour] = row.count;
+    byDay.set(row.day, hours);
+  }
+  return [...byDay].map(([day, hours]) => ({ day, hours }));
 };
 
 // 7 x 24 message counts over the range; row 0 is Monday.
@@ -147,19 +167,29 @@ const dedupeBy = (items, keyOf) => {
 
 const normalizeKey = (value) => String(value ?? "").toLowerCase().replace(/\s+/gu, "");
 
-// Newest day first, and newest first within a day.
-const topicTimeline = (partials) => {
+// Newest day first, and newest first within a day. A summary is filed under
+// the day its chunk began, which is what the notes and 重要的事 are keyed by;
+// with byOwnDay a topic goes under the day it happened instead (a chunk that
+// began at 23:32 used to put its 00:33 topic under the day before, so the
+// next day looked nearly empty).
+const topicTimeline = (partials, { byOwnDay = false } = {}) => {
   const byDay = new Map();
   for (const partial of partials) {
     const entries = (partial.timeline ?? []).length > 0
       ? partial.timeline.map((item) => ({ title: item.title, summary: item.summary, start: item.start, end: item.end }))
       : (partial.topics ?? []).map((topic) => ({ title: topic.title, summary: topic.summary, start: "", end: "" }));
-    const day = beijingDay(partial.startAt);
-    byDay.set(day, [...(byDay.get(day) ?? []), ...entries]);
+    for (const entry of entries) {
+      const startAt = byOwnDay ? hktToUnix(entry.start) : null;
+      const day = beijingDay(startAt ?? partial.startAt);
+      byDay.set(day, [...(byDay.get(day) ?? []), entry]);
+    }
   }
+  const newestFirst = (items) => (byOwnDay
+    ? [...items].reverse().sort((left, right) => (hktToUnix(right.start) ?? 0) - (hktToUnix(left.start) ?? 0))
+    : [...items].reverse());
   return [...byDay].sort(([left], [right]) => right.localeCompare(left)).map(([day, items]) => ({
     day,
-    items: dedupeBy([...items].reverse(), (item) => normalizeKey(item.title)),
+    items: dedupeBy(newestFirst(items), (item) => normalizeKey(item.title)),
   }));
 };
 
@@ -234,10 +264,12 @@ const groupInsights = (db, kb, { groupId, nowUnix, fromUnix = null, toUnix = nul
     totals: rangeTotals(db, id, range),
     daily: dailyActivity(db, id, range),
     heatmap: weeklyHeatmap(db, id, range),
+    hourly: hourlyActivity(db, id, range),
+    gaps: messageGaps(db, id, range),
     people: { active: activePeople(db, id, range), posters: picturePosters(db, id, range), helpers: answerers(partials) },
     relations: relationMap(db, id, range),
     brief: currentBrief(db, id),
-    timeline: withTopicStats(db, id, topicTimeline(partials)),
+    timeline: withTopicStats(db, id, topicTimeline(partials, { byOwnDay: true })),
     ...collectLists(partials),
     aigc: aigcSetups(kb, id, range),
   };

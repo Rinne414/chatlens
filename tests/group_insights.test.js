@@ -7,7 +7,7 @@ const path = require("node:path");
 const test = require("node:test");
 const messageStore = require("../src/message_store");
 const briefingStore = require("../src/briefing_store");
-const { groupInsights, timelineBetween, answerers } = require("../src/group_insights");
+const { groupInsights, timelineBetween, answerers, topicTimeline } = require("../src/group_insights");
 
 // 2026-09-21 is a Monday; 21:00 Beijing = 13:00 UTC.
 const MONDAY_9PM = Date.UTC(2026, 8, 21, 13, 0, 0) / 1000;
@@ -122,4 +122,24 @@ test("rejects a bad group id or range", () => {
     assert.throws(() => groupInsights(db, null, { groupId: "../1", nowUnix: NOW }), /群号/u);
     assert.throws(() => timelineBetween(db, { groupId: "12345", fromUnix: 10, toUnix: 5 }), /范围/u);
   });
+});
+
+test("the group page files a topic under the day it happened, not the day its summary began", () => {
+  const late = Date.UTC(2026, 10, 27, 15, 32, 0) / 1000; // 23:32 Beijing on the 27th
+  const partials = [{
+    startAt: late,
+    timeline: [
+      { title: "夜里", summary: "", start: "2026-11-27 23:32", end: "2026-11-27 23:59" },
+      { title: "过了零点", summary: "", start: "2026-11-28 00:33", end: "2026-11-28 01:25" },
+    ],
+  }, {
+    startAt: late + 2 * 3600,
+    timeline: [{ title: "更晚", summary: "", start: "2026-11-28 01:44", end: "2026-11-28 02:00" }],
+  }];
+  assert.deepEqual(topicTimeline(partials, { byOwnDay: true }).map((day) => [day.day, day.items.map((item) => item.title)]), [
+    ["2026-11-28", ["更晚", "过了零点"]],
+    ["2026-11-27", ["夜里"]],
+  ]);
+  // Notes and 重要的事 keep the chunk's day.
+  assert.deepEqual(topicTimeline(partials).map((day) => [day.day, day.items.length]), [["2026-11-28", 1], ["2026-11-27", 2]]);
 });

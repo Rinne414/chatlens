@@ -27,11 +27,6 @@ const setTopicOrder = (order) => {
   renderGroupView();
 };
 
-// The server sends days and topics newest first.
-const orderedTimeline = (timeline) => (topicOrder() === "newest"
-  ? timeline
-  : [...timeline].reverse().map((day) => ({ ...day, items: [...day.items].reverse() })));
-
 const topicOrderSwitch = () => el("div", { class: "gp-order", role: "group", "aria-label": "话题顺序" },
   [["newest", "最新在上"], ["oldest", "从早到晚"]].map(([order, label]) => el("button", {
     class: `chip ${topicOrder() === order ? "on" : ""}`,

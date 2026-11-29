@@ -19,7 +19,7 @@
 .gp-brief-more { justify-self: start; }
 .gp-brief-timeline { margin-top: 6px; }
 .gp-brief-timeline ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.gp-brief-moment { display: grid; grid-template-columns: 9.5em minmax(0, auto) minmax(0, 1fr); gap: 4px 12px; align-items: baseline; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 13.5px; text-align: left; }
+.gp-brief-moment { display: grid; grid-template-columns: 8em minmax(0, auto) minmax(0, 1fr); gap: 4px 12px; align-items: baseline; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 13.5px; text-align: left; }
 button.gp-brief-moment { cursor: pointer; }
 button.gp-brief-moment:hover { background: var(--bg); }
 .gp-brief-moment-time { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -159,3 +159,30 @@ button.gp-topic { grid-template-columns: 84px minmax(0, 1fr); }
 .gp-topic-parts ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .gp-topic-parts li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; }
 .gp-topic-parts .gp-topic-sum { display: block; -webkit-line-clamp: unset; }
+
+/* How time reads (group_time.js): the date once per day, the stretches QQ
+   did not store, and the day's 24 hours. */
+.gp-day-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 0 0 6px; font-size: 13px; color: var(--ink); }
+.gp-day-near { color: var(--muted); font-weight: 400; }
+.gp-brief-days { display: grid; gap: 10px; }
+.gp-brief-day .gp-day-head { margin: 0 0 2px; padding-left: 8px; }
+.gp-gap { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 2px 10px; align-items: baseline; margin: 3px 0; padding: 7px 8px; border-radius: 8px; background: var(--warn-soft); font-size: 13.5px; }
+.gp-brief-day .gp-gap { grid-template-columns: 8em minmax(0, 1fr); gap: 2px 12px; }
+.gp-gap-time { color: var(--warn); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gp-gap-main { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+.gp-gap-main strong { color: var(--warn); font-size: 13.5px; }
+.gp-gap-facts { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.gp-gap .gp-gap-how { margin: 0; font-size: 12.5px; }
+.gp-gap-help { grid-column: 2; display: grid; gap: 4px; margin-top: 4px; color: var(--ink); }
+.gp-gap-help p { margin: 0; font-size: 13px; line-height: 1.6; max-width: 56em; }
+.gp-strip { display: grid; grid-template-columns: repeat(24, 9px); gap: 1px; margin-left: auto; padding-bottom: 11px; }
+.gp-strip-hour { position: relative; height: 12px; border-radius: 2px; background: var(--line); }
+.gp-strip-hour.some { background: var(--accent); opacity: var(--level, 1); }
+.gp-strip-hour.gap { background: repeating-linear-gradient(135deg, var(--warn) 0 2px, var(--warn-soft) 2px 4px); }
+.gp-strip-hour.later { background: none; border: 1px dashed var(--line); }
+.gp-strip-hour i { position: absolute; top: 13px; left: 0; color: var(--muted); font-size: 9px; font-style: normal; font-weight: 400; line-height: 1; opacity: 1; }
+@media (max-width: 900px) {
+  .gp-gap, .gp-brief-day .gp-gap { grid-template-columns: 1fr; }
+  .gp-gap-help { grid-column: 1; }
+  .gp-strip { margin-left: 0; }
+}
