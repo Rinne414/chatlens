@@ -38,11 +38,9 @@ const clockSpan = (startUnix, endUnix) => (endUnix === null || clockOfUnix(endUn
 
 /* --- a stretch QQ did not store --- */
 
-const GAP_HELP = [
-  "QQ 没开或没联网时收不到消息，再打开后只下载每个群最新的一部分。",
-  "在 QQ 里打开这个群往上翻到这段，QQ 才会下载；之后 ChatLens 刷新时自己收进来（超过两天的，每周补查一次）。",
-  "收进来的消息要到「回顾」补齐那一天才会总结。",
-];
+// Why, in one sentence. It does not send the reader into QQ to scroll (owner,
+// 2026-11-29: the program exists so nobody has to open QQ).
+const GAP_WHY = "QQ 没开或没联网的时候收不到消息，ChatLens 只读得到 QQ 收到的。";
 
 // The row sits under `day`: the gap's own first day, or the first day shown
 // when it began earlier.
@@ -57,8 +55,8 @@ const gapRow = (gap, day) => {
       el("span", { class: "gp-gap-facts" },
         beganEarlier ? `从 ${shortDay(dayOfUnix(gap.fromAt))} ${clockOfUnix(gap.fromAt)} 起` : `${gap.open ? "至少到" : "到"} ${momentFromDay(day, gap.toAt)}`,
         ` · 约 ${briefNumber(gap.missing)} 条`),
-      el("button", { class: "kb-facet-more gp-gap-how", type: "button", "aria-expanded": String(open), onclick: () => toggleGroupExpanded(id) }, open ? "收起" : "怎么补")),
-    open ? el("div", { class: "gp-gap-help" }, GAP_HELP.map((line) => el("p", {}, linked(line)))) : null);
+      el("button", { class: "kb-facet-more gp-gap-how", type: "button", "aria-expanded": String(open), onclick: () => toggleGroupExpanded(id) }, open ? "收起" : "为什么")),
+    open ? el("div", { class: "gp-gap-help" }, el("p", {}, GAP_WHY)) : null);
 };
 
 /* --- 在聊什么: days of topics with the gaps between them --- */
