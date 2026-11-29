@@ -33,7 +33,7 @@ const FILL_ENDINGS = {
 };
 const FILL_RETRY_AFTER = new Set(["stopped", "timeout", "no-main-window", "chat-open", "qq-not-running", "could-not-open", "window-closed", "failed"]);
 
-const fillEnding = (job) => (FILL_ENDINGS[job.status] ?? (() => "QQ 没有按预期打开这个群，没补成"))(job);
+const fillEnding = (job) => (FILL_ENDINGS[job.status] ?? (() => "QQ 没反应，再试一次"))(job);
 
 const stopFillTimers = () => {
   clearTimeout(groupFill.pollTimer);
