@@ -33,6 +33,7 @@ const paletteEntries = (sources, rawQuery) => {
     { kind: "command", label: "切换夜间 / 日间模式 / 跟随系统", hint: "命令", keywords: "主题 暗色 深色 theme dark system", action: { type: "theme" } },
     { kind: "command", label: "问答库", hint: "回顾", keywords: "问答 问题 回答 qa faq 提问", action: { type: "library", library: "qa" } },
     { kind: "command", label: "资源库", hint: "回顾", keywords: "资源 链接 新东西 模型 工具 link resource", action: { type: "library", library: "resource" } },
+    { kind: "command", label: "炼丹配方", hint: "咒语库", keywords: "训练 出图 速度 显卡 显存 学习率 batch lora recipe", action: { type: "page", view: "recipes" } },
     { kind: "command", label: "年度回顾", hint: "回顾", keywords: "一年 总结 长图 梗 口头禅 year", action: { type: "page", view: "year" } },
     { kind: "command", label: "写成文章", hint: "回顾", keywords: "文章 总结 几天 多个群 article", action: { type: "page", view: "article" } },
     { kind: "command", label: "我的页面", hint: "命令", keywords: "我 自己 个人页 me profile", action: { type: "me" } },

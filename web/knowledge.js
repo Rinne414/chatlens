@@ -2,7 +2,7 @@
 
 /* ---------- knowledge base (prompt / model / lora library) ---------- */
 
-const KNOWLEDGE_SURFACES = new Set(["images", "requests", "coverage"]);
+const KNOWLEDGE_SURFACES = new Set(["images", "requests", "recipes", "coverage"]);
 const KNOWLEDGE_PAGE_SIZE = 60;
 const PROMPT_CLAMP_CHARS = 320;
 const LAST_VISIT_KEY = "cc-knowledge-last-visit";
@@ -1000,13 +1000,14 @@ const knowledgeSurfaceTabs = () => {
   return el("div", { class: "kb-tabs" },
     tab("images", "图库"),
     tab("requests", "求图 / 咒语记录"),
+    tab("recipes", "炼丹配方"),
     tab("coverage", "覆盖情况"));
 };
 
 const knowledgeHeader = () => {
   const surface = app.knowledgeTab.surface;
   return [
-    surface === "coverage" ? null : knowledgeStats(),
+    surface === "coverage" || surface === "recipes" ? null : knowledgeStats(),
     surface === "images" ? knowledgeCoverageNote() : null,
   ];
 };
@@ -1023,7 +1024,7 @@ const renderKnowledgeView = () => {
   const surface = app.knowledgeTab.surface;
   const body = surface === "images"
     ? renderKnowledgeImages()
-    : surface === "requests" ? renderRequests() : renderCoverage();
+    : surface === "requests" ? renderRequests() : surface === "recipes" ? renderRecipes() : renderCoverage();
   setChildren($("#view-knowledge"),
     el("section", { class: "panel kb-page" },
       knowledgeSurfaceTabs(),
@@ -1069,6 +1070,7 @@ const renderKnowledgeDetailLayer = () => {
 
 VIEW_RELOADERS.knowledge = () => {
   replaceKnowledgeTab({ overview: null, results: null, facets: null, facetsKey: "", requests: null, coverage: null });
+  recipesState.data = null;
   ensureKnowledgeLoaded();
 };
 VIEW_LEAVE_HOOKS.push(() => replaceKnowledgeTab({ detail: null }));

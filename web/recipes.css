@@ -1,0 +1,21 @@
+/* 炼丹配方 (recipes.js), a tab of 咒语库 */
+.recipe-page { display: grid; gap: 14px; }
+.recipe-page .notice { margin: 0; }
+.recipe-top, .recipe-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.recipe-top .kb-meta { margin: 0; }
+.recipe-bar select { min-height: 34px; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; font-size: 13.5px; }
+.recipe-scroll { overflow-x: auto; }
+.recipe-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.recipe-table th { padding: 0; border-bottom: 1px solid var(--line-strong); text-align: left; white-space: nowrap; }
+.recipe-table th button { width: 100%; padding: 8px 10px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; text-align: inherit; cursor: pointer; }
+.recipe-table th button:hover, .recipe-table th[aria-sort="ascending"] button, .recipe-table th[aria-sort="descending"] button { color: var(--ink); }
+.recipe-arrow { display: inline-block; width: 1em; text-align: center; }
+.recipe-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; white-space: nowrap; }
+.recipe-table tbody tr:hover { background: var(--accent-soft); }
+.recipe-table .number { text-align: right; font-variant-numeric: tabular-nums; }
+.recipe-table td.main { font-weight: 700; }
+.recipe-table td.wide { min-width: 180px; white-space: normal; }
+.recipe-chat { max-width: 190px; padding: 0; overflow: hidden; border: 0; background: none; color: var(--accent); font: inherit; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.recipe-chat:hover, .recipe-chat:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.recipe-off { width: 26px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+.recipe-off:hover, .recipe-off:focus-visible { background: var(--risk-soft); color: var(--risk); }

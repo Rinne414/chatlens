@@ -251,7 +251,8 @@ const extractAssistantContent = (responseBody) => {
   return content;
 };
 
-const callOnce = async (client, { system, user, maxTokens, temperature = 0.2 }, meta) => {
+// lightThinking: copying facts out of a text, where thinking longer only costs time.
+const callOnce = async (client, { system, user, maxTokens, temperature = 0.2, lightThinking = false }, meta) => {
   const { url, apiKey, model } = client;
   const payload = {
     model,
@@ -263,7 +264,7 @@ const callOnce = async (client, { system, user, maxTokens, temperature = 0.2 }, 
     max_tokens: maxTokens,
     temperature,
     ...(url.hostname === "api.x.ai" ? { stream: true, stream_options: { include_usage: true } } : { stream: false }),
-    ...providerExtras(url, client.detail),
+    ...providerExtras(url, lightThinking ? "standard" : client.detail),
   };
   const responseBody = await requestJsonWithRetry(url, apiKey, payload, profileFor(client.detail).requestTimeoutMs);
   // Billed even when the answer is unusable (e.g. truncated), so record first.

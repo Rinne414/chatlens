@@ -17,6 +17,7 @@ const digestOps = require("./digest_ops");
 const askOps = require("./ask_ops");
 const articleOps = require("./article_ops");
 const yearOps = require("./year_ops");
+const recipeOps = require("./recipe_ops");
 const agentOps = require("./agent_ops");
 const personaOps = require("./persona_ops");
 const reviewOps = require("./review_ops");
@@ -1107,6 +1108,26 @@ const handleApi = async (request, response, url, { remote = false } = {}) => {
 
     if (url.pathname === "/api/agent-access" && ["GET", "POST"].includes(request.method)) {
       sendJson(response, 200, request.method === "GET" ? agentOps.getAccess() : agentOps.saveAccess(await readBody(request)));
+      return;
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/recipes") {
+      sendJson(response, 200, recipeOps.status());
+      return;
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/recipes/pending") {
+      sendJson(response, 200, await recipeOps.pending());
+      return;
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/recipes") {
+      sendJson(response, 200, recipeOps.start());
+      return;
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/recipes/hide") {
+      sendJson(response, 200, recipeOps.hide(await readBody(request)));
       return;
     }
 

@@ -2595,6 +2595,10 @@ const openView = (name) => {
     openArticleView();
     return;
   }
+  if (name === "recipes") {
+    openRecipesView();
+    return;
+  }
   if (name === "year") {
     openYearView();
     return;
