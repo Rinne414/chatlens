@@ -81,7 +81,11 @@ const DETAILED = {
   engine: {
     maxMessages: 250,
     tailMaxAgeSeconds: 15 * MINUTE,
-    reduceIntervalSeconds: 0,
+    // While nobody is reading. A full merge at every new chunk was 72% of all
+    // output tokens in December 2026, and three in four of them were written
+    // again within two hours; while the briefing is being read the merges are
+    // made at once (src/briefing_by_level.js).
+    reduceIntervalSeconds: 2 * HOUR,
     maxReduceChunks: 40,
     maxMapPerRun: 120,
     mapConcurrency: 4,

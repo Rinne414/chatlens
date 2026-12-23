@@ -26,6 +26,8 @@ const { REPAIR_STATE_KEY } = require("../repair_picture_text");
 const { backfillStarts, recordFailedExport } = require("../backfill_replies");
 const engine = require("../briefing_engine");
 const briefWindow = require("../brief_window");
+const levelRun = require("../briefing_by_level");
+const { isReading } = require("../group_levels");
 const { callLlm, createClient, currentModel, currentDetail, setUsageRecorder, isDeclinedSummary, shouldFallBack } = require("../llm_summarizer");
 const commitments = require("../commitments");
 const interests = require("../interests");
@@ -566,16 +568,19 @@ const runBriefing = async ({ config, groupIds, now, force }) => {
     requeueDeclinedOnce(db, { now });
     // Before anything is summarized: the summaries are for the briefing the reader opens next.
     briefWindow.settle(db, { now });
-    const created = engine.closeChunks(db, groupIds, { now, force, ...gate });
+    const byLevel = { watchlist: config.watchlist, now, force, log: common.info, gate };
+    const created = levelRun.closeChunks(db, groupIds, byLevel);
     common.progress(`briefing-chunks:${created}`);
     const step = (name, run) => {
       common.progress(`phase:${name}`);
       return run();
     };
-    const map = await step("summaries", () => engine.mapPendingChunks(db, client, { now, log: common.info, ...gate }));
+    const map = await step("summaries", () => levelRun.mapChunks(db, client, byLevel));
     // The account was refused: merges and digests would be refused as well.
     const aiDown = map.routeDown !== null;
-    const reduce = aiDown ? { skipped: "ai-down" } : await step("merge", () => engine.reduceBriefs(db, client, groupIds, { now, force, log: common.info, ...gate }));
+    // At the standard level the user's own 合并频率 is kept to.
+    const mergeAtOnce = !profileFor(route.primary.detail).userTunable && isReading(getState(db, "briefing_visit", null), now);
+    const reduce = aiDown ? { skipped: "ai-down" } : await step("merge", () => levelRun.mergeBriefs(db, client, groupIds, { ...byLevel, mergeAtOnce }));
     const digests = aiDown ? [] : await step("digests", () => runDigests(db, client, { now, gate }));
     const promises = aiDown ? { skipped: "ai-down" } : await step("commitments", () => runCommitments(db, client, { config, now, gate }));
     const wanted = aiDown ? { skipped: "ai-down" } : await step("interests", () => runInterests(db, client, { now, gate }));

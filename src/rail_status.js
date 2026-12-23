@@ -8,6 +8,7 @@ const messageStore = require("./message_store");
 const pictureStore = require("./picture_store");
 const { formatHkt } = require("./unviewed_range");
 const { getState } = require("./briefing_store");
+const { levelOf } = require("./group_levels");
 
 const DAY_SECONDS = 86400;
 const MENTION_LOOKBACK_SECONDS = 3 * DAY_SECONDS;
@@ -112,6 +113,7 @@ const railStatus = (db, { watchlist, identity, nowUnix }) => {
     return {
       groupId: group.groupId,
       name: group.name || storedName(db, group.groupId),
+      level: levelOf(group),
       unread: unreadCount(db, group.groupId, mark),
       mentions: mentions.filter((item) => item.groupId === group.groupId).filter(afterMark(mark)).length,
       lastSentAt: lastActivity(db, group.groupId),

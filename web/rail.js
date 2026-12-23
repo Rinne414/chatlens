@@ -44,6 +44,12 @@ const railGroupRow = (group, cap) =>
   group.mentions > 0 ? el("span", { class: "rail-at", "aria-label": `${group.mentions} 条 @你` }, "@") : null,
   group.unread > 0 ? el("span", { class: "rail-unread", title: `${group.unread >= cap ? `${cap}+` : group.unread} 条：${RAIL_UNREAD_MEANING}` }, railUnreadText(group.unread)) : null);
 
+// 细读 first and unnamed; a level below it gets its name above its groups.
+const railGroupRows = (groups, cap) => groupsByLevel(groups).flatMap((part) => [
+  part.level.id === "full" ? null : el("span", { class: "rail-level", title: part.level.title }, part.level.label),
+  ...part.groups.map((group) => railGroupRow(group, cap)),
+]).filter(Boolean);
+
 const renderRailGroups = () => {
   const node = $("#rail-groups");
   // The minute poll must not swap the list out from under a drag.
@@ -76,7 +82,7 @@ const renderRailGroups = () => {
       }, el("span", {}, "关注的群"), el("span", { class: "rail-caret" }, railState.groupsOpen ? "▾" : "▸")),
       manageButton("管理")),
     railState.groupsOpen
-      ? sizedList("rail-groups", el("div", { class: "rail-group-list" }, groups.map((group) => railGroupRow(group, railState.data.maxCounted))))
+      ? sizedList("rail-groups", el("div", { class: "rail-group-list" }, railGroupRows(groups, railState.data.maxCounted)))
       : null);
 };
 

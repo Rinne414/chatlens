@@ -9,6 +9,7 @@ const messageStore = require("./message_store");
 const briefingStore = require("./briefing_store");
 const { failedChunkReasons } = require("./briefing_engine");
 const { wordHits } = require("./watch_words");
+const { DEFAULT_LEVEL, isShownTopic, levelMap } = require("./group_levels");
 
 // Everything in the window is returned; the page shows a short preview of
 // each section and expands to the rest on request.
@@ -69,12 +70,13 @@ const interleave = (lists) => {
 
 const crossGroupHighlights = (groups) => {
   const briefed = groups.filter((group) => group.brief !== null);
-  const newThings = interleave(briefed.map((group) => (group.brief.newThings ?? []).map(withGroup(group))));
-  const qaOf = (resolved) => interleave(briefed.map((group) => (group.brief.qa ?? []).filter((item) => Boolean(item.resolved) === resolved).map(withGroup(group))));
+  // A 只看大事 group adds its important topics, not every find and question.
+  const readInFull = briefed.filter((group) => group.level !== "brief");
+  const newThings = interleave(readInFull.map((group) => (group.brief.newThings ?? []).map(withGroup(group))));
+  const qaOf = (resolved) => interleave(readInFull.map((group) => (group.brief.qa ?? []).filter((item) => Boolean(item.resolved) === resolved).map(withGroup(group))));
   const qa = [...qaOf(true), ...qaOf(false)];
   const hotTopics = briefed
-    .flatMap((group) => (group.brief.topics ?? []).map(withGroup(group)))
-    .filter((topic) => topic.importance !== "low")
+    .flatMap((group) => (group.brief.topics ?? []).filter((topic) => isShownTopic(group.level, topic)).map(withGroup(group)))
     .sort((left, right) =>
       (IMPORTANCE_RANK[right.importance] ?? 0) - (IMPORTANCE_RANK[left.importance] ?? 0)
       || (right.messageCountEstimate ?? 0) - (left.messageCountEstimate ?? 0));
@@ -99,23 +101,26 @@ const buildBriefing = ({ db, knowledgeDbPath, watchlist, watchWords = [], nowUni
   briefingStore.ensureBriefingSchema(db);
   const windowStart = Number(briefingStore.getState(db, "briefing_since", nowUnix - 24 * 3600));
   const watchNames = new Map(watchlist.map((item) => [item.groupId, item.name ?? ""]));
+  const levels = levelMap(watchlist);
   const activity = groupActivity(db, windowStart, nowUnix + 60);
   const activityById = new Map(activity.map((row) => [row.groupId, row]));
   const groupIds = [...new Set([...watchlist.map((item) => item.groupId), ...activity.map((row) => row.groupId)])];
 
   const groups = groupIds.map((groupId) => {
     const row = activityById.get(groupId);
-    const stored = briefingStore.getGroupBrief(db, groupId);
+    const level = levels.get(String(groupId)) ?? DEFAULT_LEVEL;
+    const stored = level === "pictures" ? null : briefingStore.getGroupBrief(db, groupId);
     const brief = stored !== null && stored.windowStart === windowStart ? stored.summary : null;
     return {
       groupId,
       name: row?.name || watchNames.get(groupId) || groupId,
       watched: watchNames.has(groupId),
+      level,
       textMessages: row?.textMessages ?? 0,
       mediaMessages: row?.mediaMessages ?? 0,
       speakers: row?.speakers ?? 0,
       lastSentAt: row?.lastSentAt ?? null,
-      unsummarized: unsummarizedCount(db, groupId, windowStart),
+      unsummarized: level === "pictures" ? 0 : unsummarizedCount(db, groupId, windowStart),
       unseen: row === undefined ? 0 : unseenCount(db, groupId, windowStart),
       brief,
     };

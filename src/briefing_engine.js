@@ -322,7 +322,8 @@ const mapPendingChunks = async (db, client, { now, log = () => {}, ...overrides 
     try {
       // Validate at map time: a malformed partial is a failed (retried)
       // chunk, never a landmine for the later reduce.
-      const raw = await summarizeLines(client, context, messages.map(toLine), undefined, isJob ? "redo" : "map", callMeta);
+      const asked = isJob ? client : options.clientFor?.(chunk) ?? client;
+      const raw = await summarizeLines(asked, context, messages.map(toLine), undefined, isJob ? "redo" : "map", callMeta);
       const partial = normalizeLlmSummary(raw, { model: answered.model });
       store.saveChunkResult(db, chunk.chunkId, { partial, detail: answered.detail });
       outcome.done += 1;

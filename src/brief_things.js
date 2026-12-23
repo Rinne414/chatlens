@@ -9,6 +9,7 @@
 // stored things pointing at the wrong ones.
 
 const { hiddenTitles } = require("./summary_feedback");
+const { isShownTopic, levelOf } = require("./group_levels");
 const briefingStore = require("./briefing_store");
 const { normalizeThings, validateThings } = require("./topic_things");
 
@@ -47,6 +48,9 @@ const clip = (text, limit) => {
 // The window's hot topics of the followed groups, the way the briefing shows
 // them (topics marked low importance are left out there too).
 const windowTopics = (db, watchlist, windowStart) => watchlist.flatMap((entry) => {
+  if (entry.level === "pictures") {
+    return [];
+  }
   const stored = briefingStore.getGroupBrief(db, entry.groupId);
   if (stored === null || stored.windowStart !== windowStart) {
     return [];
@@ -61,7 +65,7 @@ const windowTopics = (db, watchlist, windowStart) => watchlist.flatMap((entry) =
     return count === 1 ? base : `${base}#${count}`;
   };
   return (stored.summary?.topics ?? [])
-    .filter((topic) => typeof topic?.title === "string" && topic.title.trim() !== "" && topic.importance !== "low")
+    .filter((topic) => typeof topic?.title === "string" && topic.title.trim() !== "" && isShownTopic(entry.level, topic))
     .map((topic) => ({
       key: keyOf(topic.title),
       groupId: String(entry.groupId),
@@ -78,7 +82,7 @@ const windowTopics = (db, watchlist, windowStart) => watchlist.flatMap((entry) =
 // The followed groups, read the same way by the server and by the child that
 // makes the things (the stored keys carry the group id).
 const followedGroups = (config) => (config.watchlist ?? [])
-  .map((item) => (typeof item === "string" ? { groupId: item.trim(), name: "" } : { groupId: String(item?.groupId ?? "").trim(), name: String(item?.name ?? "") }))
+  .map((item) => (typeof item === "string" ? { groupId: item.trim(), name: "", level: levelOf(item) } : { groupId: String(item?.groupId ?? "").trim(), name: String(item?.name ?? ""), level: levelOf(item) }))
   .filter((item) => /^\d+$/u.test(item.groupId));
 
 /* ---------- the LLM call ---------- */

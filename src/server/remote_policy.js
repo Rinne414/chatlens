@@ -99,6 +99,7 @@ const REMOTE_API_ROUTES = new Set([
   "POST /api/knowledge/badges",
   // following a group (群 page) decides what the briefing covers
   "POST /api/watchlist",
+  "GET /api/watchlist/suggest-levels",
   // keeps a picture's original before it expires; writes nothing outside the
   // console's own picture store
   "POST /api/pictures/keep",

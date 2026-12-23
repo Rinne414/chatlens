@@ -11,9 +11,11 @@ const knowledge = require("./knowledge_ops");
 const { isLlmConfigured: llmConfigured, detailLevel } = require("../llm_route");
 const { profileFor } = require("../llm_profiles");
 const briefingStore = require("../briefing_store");
-const { selfUinsFromDataPath } = require("../message_store");
+const { getSelfIdentity, selfUinsFromDataPath } = require("../message_store");
 const engine = require("../briefing_engine");
 const briefWindow = require("../brief_window");
+const { levelOf } = require("../group_levels");
+const { suggestLevels } = require("../group_level_suggest");
 const { buildBriefing } = require("../briefing_view");
 const goodPictures = require("../good_pictures");
 const { MAX_WORDS, normalizeWords } = require("../watch_words");
@@ -28,7 +30,7 @@ const uinFromPath = selfUinsFromDataPath;
 
 const watchlistOf = (config) =>
   (config.watchlist ?? [])
-    .map((item) => (typeof item === "string" ? { groupId: item.trim(), name: "" } : { groupId: String(item?.groupId ?? "").trim(), name: item?.name ?? "" }))
+    .map((item) => (typeof item === "string" ? { groupId: item.trim(), name: "", level: levelOf(item) } : { groupId: String(item?.groupId ?? "").trim(), name: item?.name ?? "", level: levelOf(item) }))
     .filter((item) => /^\d+$/u.test(item.groupId));
 
 // A hand-edited config with a bad list must not break the home page.
@@ -101,7 +103,7 @@ const briefingStamp = (db, config, nowUnix) => {
     db.prepare("SELECT status, redo, COUNT(*) AS n, MAX(summarized_at) AS at FROM summary_chunks GROUP BY status, redo").all(),
     engine.pauseStatus(db, nowUnix),
     engine.routeProblem(db),
-    watchlistOf(config).map((item) => item.groupId),
+    watchlistOf(config).map((item) => [item.groupId, item.level]),
     watchWordsOf(config),
     db.prepare("SELECT COUNT(*) AS n, TOTAL(length(name)) AS chars FROM group_names").get(),
     // Reading a chat moves its mark, which the group list shows as 看完了 / 没看 N 条.
@@ -166,7 +168,8 @@ const lookContext = (config) => {
   const settings = background.getStatus().settings ?? {};
   return {
     now: Math.floor(Date.now() / 1000),
-    groupIds: watchlistOf(config).map((item) => item.groupId),
+    // A 只收图 group is never summarized: waiting for it would hold the start in place for good.
+    groupIds: watchlistOf(config).filter((item) => item.level !== "pictures").map((item) => item.groupId),
     summarizing: llmConfigured(config) && settings.autoSummarize !== false && settings.enabled !== false,
   };
 };
@@ -174,6 +177,12 @@ const lookContext = (config) => {
 const visit = () => {
   const db = briefingStore.ensureBriefingSchema(state.getStore());
   const moved = briefWindow.visit(db, lookContext(state.loadConfig()));
+  // Merges the last refresh put off because nobody was reading: someone is now.
+  const status = background.getStatus();
+  if (Number(status.lastResult?.briefing?.reduce?.deferred) > 0 && !status.running && status.settings.autoSummarize && status.settings.enabled
+    && detailLevel(state.loadConfig()) === "detailed") {
+    background.runNow({ force: false });
+  }
   return { moved, ...briefWindow.windowInfo(db) };
 };
 
@@ -186,6 +195,17 @@ const setWindow = ({ mode, restore } = {}) => {
   }
   briefWindow.recordLook(db, lookContext(state.loadConfig()));
   return { moved, ...briefWindow.windowInfo(db) };
+};
+
+// 「按我的使用分一下」 on the followed groups' page; nothing is saved here.
+const suggestGroupLevels = () => {
+  const config = state.loadConfig();
+  const db = state.getStore();
+  return suggestLevels(db, {
+    groupIds: watchlistOf(config).map((item) => item.groupId),
+    identity: getSelfIdentity(db, uinFromPath(config.ntDbDir)),
+    nowUnix: Math.floor(Date.now() / 1000),
+  });
 };
 
 const afterTick = async ({ ok, result }) => {
@@ -204,4 +224,4 @@ const afterTick = async ({ ok, result }) => {
   });
 };
 
-module.exports = { getBriefing, hideGoodPictures, hiddenGoodPictures, markSeen, visit, setWindow, retryFailed, saveWatchWords, afterTick, watchlistOf, watchWordsOf, uinFromPath, newestMessageAt };
+module.exports = { suggestGroupLevels, getBriefing, hideGoodPictures, hiddenGoodPictures, markSeen, visit, setWindow, retryFailed, saveWatchWords, afterTick, watchlistOf, watchWordsOf, uinFromPath, newestMessageAt };

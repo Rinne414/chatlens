@@ -9,6 +9,7 @@ const { summarizeCatchup } = require("../run_catchup");
 const { normalizeLlmError, readLlmError, readLlmUnused } = require("../llm_status");
 const { resolvePasteCursor: resolvePasteCursorMatch } = require("../paste_cursor");
 const { formatHkt } = require("../unviewed_range");
+const { DEFAULT_LEVEL, isLevel, levelOf } = require("../group_levels");
 const toolRoot = path.resolve(__dirname, "..", "..");
 const configPath = path.join(toolRoot, "config", "defaults.json");
 const configExamplePath = path.join(toolRoot, "config", "defaults.example.json");
@@ -67,8 +68,8 @@ const normalizeWatchlist = (config) =>
   (config.watchlist ?? [])
     .map((item) =>
       typeof item === "string"
-        ? { groupId: item.trim(), name: "" }
-        : { groupId: String(item?.groupId ?? "").trim(), name: String(item?.name ?? "") },
+        ? { groupId: item.trim(), name: "", level: DEFAULT_LEVEL }
+        : { groupId: String(item?.groupId ?? "").trim(), name: String(item?.name ?? ""), level: levelOf(item) },
     )
     .filter((entry) => /^\d+$/u.test(entry.groupId));
 
@@ -90,9 +91,16 @@ const writeConfig = (config) => {
   fs.renameSync(tmpPath, configPath);
 };
 
+// 细读 is what an entry without a level means, so it is not written down.
+const watchlistToSave = (entries) => entries.map((entry) => ({
+  groupId: entry.groupId,
+  name: entry.name,
+  ...(levelOf(entry) === DEFAULT_LEVEL ? {} : { level: entry.level }),
+}));
+
 const saveWatchlist = (entries) => {
   const config = loadRawConfig();
-  config.watchlist = entries.map((entry) => ({ groupId: entry.groupId, name: entry.name }));
+  config.watchlist = watchlistToSave(entries);
   writeConfig(config);
 };
 
@@ -131,11 +139,15 @@ const getKnownGroups = (config) => {
     .filter((entry) => /^\d+$/u.test(entry.groupId));
 };
 
-const updateWatchlist = ({ add = [], remove = [] }) => {
-  const config = loadConfig();
-  const known = new Map(getKnownGroups(config).map((group) => [group.groupId, group.name]));
+// levels: { groupId: "full" | "brief" | "pictures" } for groups already followed.
+// known: Map groupId -> name, for the groups being added.
+const changedWatchlist = (current, { add = [], remove = [], levels = {} }, known) => {
+  const wrong = Object.entries(levels).find(([, level]) => !isLevel(level));
+  if (wrong !== undefined) {
+    throw new Error(`Invalid level for group ${wrong[0]}: ${wrong[1]}`);
+  }
   const removeSet = new Set(remove.map(String));
-  let entries = normalizeWatchlist(config).filter((entry) => !removeSet.has(entry.groupId));
+  let entries = current.filter((entry) => !removeSet.has(entry.groupId));
 
   for (const rawGroupId of add) {
     const groupId = String(rawGroupId).trim();
@@ -143,10 +155,16 @@ const updateWatchlist = ({ add = [], remove = [] }) => {
       throw new Error(`Invalid group id: ${rawGroupId}`);
     }
     if (!entries.some((entry) => entry.groupId === groupId)) {
-      entries = [...entries, { groupId, name: known.get(groupId) ?? "" }];
+      entries = [...entries, { groupId, name: known.get(groupId) ?? "", level: DEFAULT_LEVEL }];
     }
   }
+  return entries.map((entry) => (Object.hasOwn(levels, entry.groupId) ? { ...entry, level: levels[entry.groupId] } : entry));
+};
 
+const updateWatchlist = (change) => {
+  const config = loadConfig();
+  const known = new Map(getKnownGroups(config).map((group) => [group.groupId, group.name]));
+  const entries = changedWatchlist(normalizeWatchlist(config), change, known);
   saveWatchlist(entries);
   return entries;
 };
@@ -871,6 +889,8 @@ module.exports = {
   cleanupGeneratedData,
   getState,
   updateWatchlist,
+  changedWatchlist,
+  watchlistToSave,
   latestGroupListPath,
   updateGroupSets,
   getAutomationCoverage,

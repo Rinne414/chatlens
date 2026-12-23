@@ -15,6 +15,7 @@ const briefState = {
   showAllMentions: false,
   imagesShown: null,
   showQuiet: false,
+  openLevels: new Set(),
   expanded: {},
   openTopics: new Set(),
   timer: null,
@@ -944,6 +945,7 @@ const briefGroupRow = (group) =>
           : null,
         group.summary
           ? el("p", { class: "brief-group-summary", title: group.summary }, briefDropDatePreamble(group.summary))
+          : group.level === "pictures" ? null
           : el("p", { class: "brief-group-summary pending" }, group.unsummarized > 0 ? `${briefNumber(group.unsummarized)} 条新消息，${briefAutoSummaryOn(briefState.data) ? "攒够一段后自动总结" : "还没总结"}` : "还没有总结"),
         group.topics.length > 0
           ? el("div", { class: "brief-group-topics" },
@@ -975,17 +977,36 @@ const briefMarkGroupDone = async (group) => {
   renderBriefView();
 };
 
+// 只看大事 and 只收图 groups stay one line until opened: their important topics
+// are already in the lists above.
+const briefLevelFold = ({ level, groups }) => {
+  const count = (key) => briefNumber(groups.reduce((total, group) => total + group[key], 0));
+  return el("details", {
+    class: "brief-level",
+    open: briefState.openLevels.has(level.id),
+    ontoggle: (event) => {
+      briefState.openLevels[event.target.open ? "add" : "delete"](level.id);
+    },
+  },
+  el("summary", { title: level.title }, el("strong", {}, level.label),
+    el("span", { class: "brief-meta" }, `${groups.length} 个群 · ${level.id === "pictures" ? `${count("mediaMessages")} 图` : `${count("textMessages")} 条`}`)),
+  el("ul", { class: "brief-group-list" }, groups.map(briefGroupRow)));
+};
+
 const briefGroups = (data) => {
   // Groups still to go through first (busiest first, as the server sends them), then the ones read.
   const active = data.groups.filter((group) => group.textMessages + group.mediaMessages > 0)
     .sort((left, right) => Number(briefGroupSeen(left)) - Number(briefGroupSeen(right)));
+  const parts = groupsByLevel(active);
   const quiet = data.groups.filter((group) => group.textMessages + group.mediaMessages === 0 && group.watched);
   if (active.length === 0 && quiet.length === 0) {
     return null;
   }
   return el("section", { class: "brief-section" },
     el("h3", { class: "brief-section-title" }, "各群", el("span", { class: "brief-sub" }, "点进去从上次看到的位置继续")),
-    el("ul", { class: "brief-group-list" }, active.map(briefGroupRow)),
+    parts.map((part) => (part.level.id === "full"
+      ? el("ul", { class: "brief-group-list" }, part.groups.map(briefGroupRow))
+      : briefLevelFold(part))),
     quiet.length > 0
       ? el("p", { class: "brief-quiet" },
           briefState.showQuiet ? `没有新消息：${quiet.map((group) => group.name).join("、")}` : `另外 ${quiet.length} 个关注群没有新消息`,

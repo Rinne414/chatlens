@@ -712,11 +712,17 @@ const handleApi = async (request, response, url, { remote = false } = {}) => {
       return;
     }
 
+    if (request.method === "GET" && url.pathname === "/api/watchlist/suggest-levels") {
+      sendJson(response, 200, { levels: briefing.suggestGroupLevels() });
+      return;
+    }
+
     if (request.method === "POST" && url.pathname === "/api/watchlist") {
       const body = await readBody(request);
       const entries = state.updateWatchlist({
         add: Array.isArray(body.add) ? body.add : [],
         remove: Array.isArray(body.remove) ? body.remove : [],
+        levels: body.levels !== null && typeof body.levels === "object" && !Array.isArray(body.levels) ? body.levels : {},
       });
       // The rail lists the followed groups; show the change now, not after its cache expires.
       railOps.invalidateRail();

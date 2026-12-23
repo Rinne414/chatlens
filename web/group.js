@@ -396,7 +396,8 @@ const groupHeader = (data) => {
         type: "button",
         onclick: () => openMessagesView({ groupId: data.groupId, groupName: data.name, fromLastRead: true, origin: groupOrigin() }),
       }, "从上次读到的继续"),
-      el("button", { class: "btn", type: "button", onclick: () => openGroupGallery({}) }, "看这段时间的图")));
+      el("button", { class: "btn", type: "button", onclick: () => openGroupGallery({}) }, "看这段时间的图"),
+      groupLevelSwitch(data.groupId, data.name)));
 };
 
 const briefMoment = (unix) => {

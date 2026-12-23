@@ -2434,11 +2434,13 @@ const renderWatchlistView = () => {
         health?.localUnviewedCount > 0
           ? el("span", { class: "watch-unviewed", title: RAIL_UNREAD_MEANING }, `${health.localUnviewedCount > 99 ? "99+" : health.localUnviewedCount} 条还没看`)
           : null),
-      el("button", {
-        class: "btn small danger",
-        title: "不再收这个群的新消息。已经收下的消息、总结和图片留在本机，不会删除；随时可以再添加。",
-        onclick: () => updateWatchlist({ remove: [entry.groupId] }).catch((error) => notifyError(error)),
-      }, "移除")));
+      el("div", { class: "wl-actions" },
+        groupLevelSwitch(entry.groupId, entry.name || entry.groupId),
+        el("button", {
+          class: "btn small danger",
+          title: "不再收这个群的新消息。已经收下的消息、总结和图片留在本机，不会删除；随时可以再添加。",
+          onclick: () => updateWatchlist({ remove: [entry.groupId] }).catch((error) => notifyError(error)),
+        }, "移除"))));
   };
 
   const knownRow = (group) =>
@@ -2474,6 +2476,7 @@ const renderWatchlistView = () => {
     el("div", { class: "grid-2" },
       el("div", { class: "card" },
         el("h2", {}, `当前关注 (${watchlist.length})`),
+        watchlist.length === 0 ? null : groupLevelBar(),
         watchlist.length === 0
           ? null
           : el("p", { class: "card-sub", style: "margin:0 0 10px" },

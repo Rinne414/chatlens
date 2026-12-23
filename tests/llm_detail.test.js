@@ -149,7 +149,7 @@ test("the detailed level asks for more on every call", () => {
   assert.ok(detailed.map.maxTokens > standard.map.maxTokens);
   assert.ok(detailed.engine.dailyLlmCallLimit > standard.engine.dailyLlmCallLimit);
   assert.ok(detailed.engine.maxReduceChunks > standard.engine.maxReduceChunks);
-  assert.equal(detailed.engine.reduceIntervalSeconds, 0);
+  assert.equal(detailed.engine.reduceIntervalSeconds, 2 * HOUR, "spaced out while nobody reads; at once while someone does");
   assert.equal(standard.userTunable, true);
   assert.equal(detailed.userTunable, false);
 });
