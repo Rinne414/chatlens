@@ -205,8 +205,8 @@ const spreadLabels = (ends, bottom) => {
   return sorted;
 };
 
-const trendChart = (trend, names) => {
-  const { width, height, left, right, top, bottom } = PERSON_CHART;
+const trendChartAt = (trend, names, width) => {
+  const { height, left, right, top, bottom } = PERSON_CHART;
   const plotW = width - left - right;
   const plotH = height - top - bottom;
   const count = trend.starts.length;
@@ -252,7 +252,23 @@ const trendChart = (trend, names) => {
         tip.hidden = true;
       },
     }));
-  return el("div", { class: "pp-trend-chart" }, svg, tip);
+  return [svg, tip];
+};
+
+// Drawn again at the width it gets, so its words stay the size of the page's.
+const trendChart = (trend, names) => {
+  let drawn = PERSON_CHART.width;
+  const box = el("div", { class: "pp-trend-chart" }, trendChartAt(trend, names, drawn));
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(([entry]) => {
+      const width = Math.round(entry.contentRect.width);
+      if (width > 0 && Math.abs(width - drawn) > 8) {
+        drawn = width;
+        setChildren(box, trendChartAt(trend, names, width));
+      }
+    }).observe(box);
+  }
+  return box;
 };
 
 /* ---------- sections ---------- */

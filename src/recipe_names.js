@@ -20,12 +20,12 @@ const gpuName = (typed) => {
 
 // Checked in this order: "moss anima" does not exist, "anima 2.9b" does.
 const MODELS = [
-  [/anima|阿尼玛|^2\.9b?$/iu, "Anima"],
+  [/anima|阿尼玛|阿玛尼|^anm$|^2\.9b?$/iu, "Anima"],
   [/moss/iu, "MOSS-Image"],
-  [/krea|\bkr?2\b/iu, "Krea 2"],
-  [/klein/iu, "FLUX.2 Klein"],
+  [/krea|\bkr?2(?!\.|\d)/iu, "Krea 2"],
+  [/klein|flu\S*2\s*4b/iu, "FLUX.2 Klein"],
   [/noob/iu, "NoobAI XL"],
-  [/光辉|illustrious|\bill?\b/iu, "Illustrious XL"],
+  [/光辉|guanghui|illustr|\bill?\b/iu, "Illustrious XL"],
   [/sdxl|\bxl\b|^xl/iu, "SDXL"],
   [/z.?image|\bzit\b/iu, "Z-Image"],
   [/qwen|千问/iu, "Qwen-Image"],
@@ -35,8 +35,11 @@ const MODELS = [
   [/sd\s*1\.?5/iu, "SD 1.5"],
 ];
 
+// "the base model" names no model.
+const NO_NAME = /^(?:官|原|底|base)?模(?:型)?\s*(?:base)?\d*$|^base(?:模型?)?$/iu;
+
 const modelName = (typed) => {
-  const text = String(typed ?? "").trim();
+  const text = String(typed ?? "").trim().replace(NO_NAME, "");
   return MODELS.find(([pattern]) => pattern.test(text))?.[1] ?? text;
 };
 

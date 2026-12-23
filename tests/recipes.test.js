@@ -76,6 +76,7 @@ test("what people type becomes one name per card and model, and a size in megapi
   assert.deepEqual(["4070tis", "4070 ti super", "rtx4070 Ti S"].map(gpuName), ["4070 Ti Super", "4070 Ti Super", "4070 Ti Super"]);
   assert.deepEqual(["5090d", "3080", "A100", "4080s", "3060 12g", ""].map(gpuName), ["5090 D", "3080", "A100", "4080 Super", "3060", ""]);
   assert.deepEqual(["阿尼玛", "anima2.9b", "MOSS", "某个新模型"].map(modelName), ["Anima", "Anima", "MOSS-Image", "某个新模型"]);
+  assert.deepEqual(["base模型", "官模base1", "k2turbo", "flue2 4b", "illustrous"].map(modelName), ["", "", "Krea 2", "FLUX.2 Klein", "Illustrious XL"]);
   assert.equal(scan.megapixelsOf("1024"), 1);
   assert.equal(scan.megapixelsOf("512 1024"), 0.5);
   assert.equal(scan.megapixelsOf("2mp"), 2);

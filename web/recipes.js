@@ -10,7 +10,7 @@ const RECIPES_ORIGIN = { view: "recipes", label: "炼丹配方" };
 
 const recipeNumber = (value, digits = 2) => (typeof value === "number" ? String(Number(value.toFixed(value >= 100 ? 0 : value >= 10 ? 1 : digits))) : "");
 const recipeSeconds = (value) => (typeof value !== "number" ? "" : value >= 90 ? `${recipeNumber(value / 60, 1)} 分` : `${recipeNumber(value)} 秒`);
-const recipePerMegapixel = (seconds, recipe) => (typeof seconds === "number" && recipe.megapixels > 0 ? seconds / recipe.megapixels : null);
+const recipePerMegapixel = (seconds, recipe) => (Number.isFinite(seconds) && recipe.megapixels > 0 ? seconds / recipe.megapixels : null);
 const recipeRate = (typed) => {
   const match = /(\d+(?:\.\d+)?)(?:e-(\d+))?/iu.exec(typed ?? "");
   return match === null ? null : Number(match[1]) * 10 ** -Number(match[2] ?? 0);

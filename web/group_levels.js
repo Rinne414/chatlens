@@ -48,7 +48,7 @@ const groupLevelSwitch = (groupId, name) => {
     }, level.label)));
 };
 
-/* ---------- 按我的使用分一下 ---------- */
+/* ---------- 按我平时看的自动分 ---------- */
 
 const levelsNow = () => Object.fromEntries((app.state?.watchlist ?? []).map((entry) => [entry.groupId, groupLevelInfo(entry.level).id]));
 
@@ -88,7 +88,7 @@ const groupLevelBar = () => el("div", { class: "level-bar" },
       disabled: groupLevelUi.busy,
       title: "最近 30 天你说过话、有人 @你 或回复你、或在这里看过聊天的群设为细读；大多是图的设为只收图；其余只看大事",
       onclick: () => suggestGroupLevels().catch(notifyError),
-    }, groupLevelUi.busy ? "正在分…" : "按我的使用分一下"),
+    }, groupLevelUi.busy ? "正在分…" : "按我平时看的自动分"),
     groupLevelUi.undo === null
       ? null
       : [el("span", { class: "kb-meta" }, `已分好：${levelCountsText(levelsNow())}`),

@@ -1,6 +1,6 @@
 "use strict";
 
-// 「按我的使用分一下」: a level for every followed group from what the user did
+// 「按我平时看的自动分」: a level for every followed group from what the user did
 // in it lately, so 40 groups need not be set one by one.
 //
 //   细读      they wrote there, somebody @ed or answered them, or they read the

@@ -9,8 +9,11 @@ const ARTICLE_POLL_MS = 2500;
 const ARTICLE_ORIGIN = { view: "article", label: "文章" };
 const ARTICLE_RANGES = [["今天", 1, 0], ["昨天", 1, 1], ["最近 3 天", 3, 0], ["最近 7 天", 7, 0], ["最近 30 天", 30, 0]];
 
+const ARTICLE_PHONE_GROUPS = 8;
+
 const articleState = {
   groupIds: [],
+  allGroups: false,
   fromDay: null,
   toDay: null,
   focus: "",
@@ -210,7 +213,10 @@ const copyArticle = async (article) => {
 /* ---------- the form ---------- */
 
 const articleGroupPicker = () => {
-  const groups = groupsByLevel(groupChoices()).flatMap((part) => part.groups);
+  const everyGroup = groupsByLevel(groupChoices()).flatMap((part) => part.groups);
+  // On a phone the list would push the days and the button off the screen.
+  const isShort = isPhoneLayout() && !articleState.allGroups && everyGroup.length > ARTICLE_PHONE_GROUPS;
+  const groups = isShort ? everyGroup.filter((group, index) => index < ARTICLE_PHONE_GROUPS || articleState.groupIds.includes(group.groupId)) : everyGroup;
   const sets = app.state?.groupSets ?? [];
   return el("section", { class: "article-field" },
     el("h3", {}, "哪些群", articleState.groupIds.length > 0 ? el("span", { class: "kb-meta" }, `已选 ${articleState.groupIds.length} 个`) : null),
@@ -227,7 +233,7 @@ const articleGroupPicker = () => {
     el("div", { class: "chips" }, groups.map((group) => {
       const on = articleState.groupIds.includes(group.groupId);
       return el("button", { class: `chip ${on ? "on" : ""}`, type: "button", "aria-pressed": String(on), onclick: () => toggleArticleGroup(group.groupId) }, group.name);
-    })));
+    }), isShort ? el("button", { class: "chip article-all-groups", type: "button", onclick: () => { articleState.allGroups = true; renderArticleView(); } }, `全部 ${everyGroup.length} 个群`) : null));
 };
 
 const articleDayPicker = () => {
@@ -262,7 +268,7 @@ const articlePlanLine = () => {
     return el("p", { class: "article-plan" }, "这几天这些群没有收到消息。");
   }
   return el("div", { class: "article-plan row" },
-    el("span", {}, `${briefNumber(plan.messages)} 条消息，${plan.missing + plan.queued === 0 ? "都总结过了" : `总结过 ${briefNumber(plan.summarized)} 条`}`),
+    el("span", {}, `${briefNumber(plan.messages)} 条消息${plan.missing + plan.queued === 0 ? "" : `，总结过 ${briefNumber(plan.summarized)} 条`}`),
     plan.queued > 0 ? el("span", { class: "kb-meta" }, `${briefNumber(plan.queued)} 条正在总结`) : null,
     plan.missing > 0 ? el("button", { class: "btn small", type: "button", onclick: fillArticle }, `先把没总结的 ${briefNumber(plan.missing)} 条补上`) : null);
 };
@@ -335,7 +341,7 @@ const articleReader = (article) => el("article", { class: "card article-paper" }
       el("button", { class: "btn small danger", type: "button", onclick: () => removeArticle(article).catch(notifyError) }, "删除"))));
 
 const articleList = () => el("section", { class: "ask-history" },
-  el("button", { class: "btn article-new", type: "button", disabled: articleState.current === null, onclick: () => articleCompose() }, "写一篇新的"),
+  articleState.current === null ? null : el("button", { class: "btn article-new", type: "button", onclick: () => articleCompose() }, "写一篇新的"),
   el("h4", {}, "写过的文章"),
   articleState.list.length === 0
     ? el("p", { class: "brief-meta" }, "还没有。")

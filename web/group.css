@@ -34,7 +34,7 @@ button.gp-brief-moment:hover { background: var(--bg); }
 .gp-brief-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 
 .gp-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
-.gp-col { display: grid; gap: 16px; min-width: 0; }
+.gp-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .gp-section h3 { margin: 0 0 10px; font-size: 15px; }
 .gp-section-head { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .gp-section-head h3 { margin: 0; }
@@ -117,7 +117,7 @@ button.gp-rank-name:hover { color: var(--accent); text-decoration: underline; }
 .gp-choice-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 1100px) {
-  .gp-grid { grid-template-columns: 1fr; }
+  .gp-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 720px) {
   .gp-head { grid-template-columns: auto minmax(0, 1fr); }

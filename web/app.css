@@ -748,7 +748,8 @@ details.topic summary:hover { color: var(--accent); }
 .bubble.unread { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
 .bubble.sel, .msg-row.sel { background: var(--accent-soft); border-color: var(--accent); outline: 1px solid var(--accent); }
 .bubble:hover { border-color: var(--line-strong); }
-.chat-list .msg-day { background: transparent; border-bottom: 0; }
+/* As wide as its words: the next day's label covers it instead of showing through. */
+.chat-list .msg-day { width: fit-content; margin: 0 auto; padding: 3px 12px; border-bottom: 0; border-radius: 999px; background: var(--bg); }
 .load-sentinel { padding: 14px 0; }
 .chat-scroll > [hidden] { display: none; }
 

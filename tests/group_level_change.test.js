@@ -1,6 +1,6 @@
 "use strict";
 
-// Setting the level of followed groups, and 「按我的使用分一下」.
+// Setting the level of followed groups, and 「按我平时看的自动分」.
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");

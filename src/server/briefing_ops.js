@@ -201,7 +201,7 @@ const setWindow = ({ mode, restore } = {}) => {
 // After the followed groups or their levels changed.
 const applyGroupLevels = () => applyLevels(briefingStore.ensureBriefingSchema(state.getStore()), watchlistOf(state.loadConfig()));
 
-// 「按我的使用分一下」 on the followed groups' page; nothing is saved here.
+// 「按我平时看的自动分」 on the followed groups' page; nothing is saved here.
 const suggestGroupLevels = () => {
   const config = state.loadConfig();
   const db = state.getStore();

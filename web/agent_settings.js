@@ -47,6 +47,6 @@ const agentCardBody = ({ claude, codex, json, rawMessages }) => [
 
 const renderAgentCard = () => el("div", { class: "card", id: "agent-card" },
   el("h2", {}, "给 AI 助手查询"),
-  el("p", { class: "card-sub" }, "加好以后，可以直接问 Claude Code、Codex 这类助手「我的群这周聊了什么」。它只能查你关注的群，不能改任何东西；查到的内容会发给那个助手用的 AI。"),
+  el("p", { class: "card-sub" }, "复制一条命令，贴到终端里运行一次。加好以后，可以直接问 Claude Code、Codex 这类助手「我的群这周聊了什么」。它只能查你关注的群，不能改任何东西；查到的内容会发给那个助手用的 AI。"),
   agentAccess.error !== null ? el("div", { class: "notice risk" }, `读取失败：${agentAccess.error}`) : null,
   ...(agentAccess.data === null ? [el("p", { class: "card-sub" }, "正在读取…")] : agentCardBody(agentAccess.data)));

@@ -121,7 +121,7 @@ const yearMonthTold = (month, story, topics) => {
 const yearMonths = (stats, story) => {
   const most = Math.max(...stats.days.map(([, count]) => count));
   const months = [...new Set(stats.days.map(([day]) => day.slice(0, 7)))];
-  return el("section", { class: "year-months", "aria-label": "每个月" }, months.map((month) => {
+  return el("section", { class: "year-months", "aria-label": "每个月" }, el("p", { class: "year-aside" }, "左边一条线是一天，越长越热闹。"), months.map((month) => {
     const days = yearMonthDays(stats, month);
     const total = days.reduce((sum, [, count]) => sum + count, 0);
     const busiest = days.some(([day]) => day === stats.busiestDay.day);
@@ -153,7 +153,8 @@ const yearChain = ({ chains }) => {
     return null;
   }
   return yearSection("最长的一次复读",
-    el("div", { class: "year-chain" }, Array.from({ length: Math.min(YEAR_CHAIN_SHOWN, longest.people) }, () => yearSay("theirs", longest.text))),
+    el("div", { class: "year-chain" }, Array.from({ length: Math.min(YEAR_CHAIN_SHOWN, longest.people) }, () => yearSay("theirs", longest.text)),
+      longest.people > YEAR_CHAIN_SHOWN ? el("p", { class: "year-aside" }, `……还有 ${longest.people - YEAR_CHAIN_SHOWN} 条一样的`) : null),
     el("p", {}, `${longest.people} 个人一个接一个，中间没有人打断。${unixToHkt(longest.sentAt).slice(5, 10).replace("-", "月")}日，${yearName(`「${longest.name}」`, "某个群")}。`,
       yearChatLink({ groupId: longest.groupId, groupName: longest.name, startSentAt: longest.sentAt, rowId: longest.rowId })));
 };
