@@ -12,10 +12,11 @@
 .article-focus { width: min(560px, 100%); }
 .article-plan { margin: 0; font-size: 13.5px; }
 .article-new { width: 100%; }
+.agent-copy { margin-bottom: 14px; }
 
 /* One column of text at a comfortable reading width, in the middle of the card. */
 .article-paper { padding: 44px 32px 32px; }
-.article-paper > * { max-width: 44em; margin-inline: auto; }
+.article-paper > * { max-width: 616px; margin-inline: auto; }
 .article-paper header h2 { margin: 0 0 10px; font-family: var(--serif); font-size: 30px; line-height: 1.35; text-wrap: balance; }
 .article-paper header .kb-meta { margin: 0; }
 .article-lead { margin-block: 22px 8px; font-size: 17px; line-height: 1.9; font-weight: 600; }

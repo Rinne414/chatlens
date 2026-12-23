@@ -16,6 +16,7 @@ const grokOps = require("./grok_ops");
 const digestOps = require("./digest_ops");
 const askOps = require("./ask_ops");
 const articleOps = require("./article_ops");
+const agentOps = require("./agent_ops");
 const personaOps = require("./persona_ops");
 const reviewOps = require("./review_ops");
 const knowledgeAigc = require("./knowledge_aigc");
@@ -1100,6 +1101,11 @@ const handleApi = async (request, response, url, { remote = false } = {}) => {
 
     if (request.method === "POST" && url.pathname === "/api/digest/generate") {
       sendJson(response, 200, digestOps.generateDigest(await readBody(request)));
+      return;
+    }
+
+    if (url.pathname === "/api/agent-access" && ["GET", "POST"].includes(request.method)) {
+      sendJson(response, 200, request.method === "GET" ? agentOps.getAccess() : agentOps.saveAccess(await readBody(request)));
       return;
     }
 
