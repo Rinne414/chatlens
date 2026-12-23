@@ -6,6 +6,7 @@
 const { formatHkt } = require("./unviewed_range");
 const { callLlm } = require("./llm_summarizer");
 const { profileFor } = require("./llm_profiles");
+const { digestsWithin } = require("./digest_store");
 const { yearBounds } = require("./year_stats");
 
 const MONTH_TOPICS = 45;
@@ -66,8 +67,8 @@ const materialOf = (db, year, groupIds) => {
   const jokes = largest(topics.filter((topic) => JOKE.test(`${topic.title}${topic.summary}`)), JOKE_TOPICS, 6);
   const chosen = [...new Set([...months.flatMap((month) => month.topics), ...jokes])];
   const refOf = new Map(chosen.map((topic, index) => [topic, index + 1]));
-  const headlines = db.prepare("SELECT period AS day, summary_json AS json FROM period_digests WHERE kind = 'day' AND period LIKE ? ORDER BY period").all(`${year}-%`)
-    .map(({ day, json }) => ({ day, headline: text(parse(json)?.headline, 160) })).filter((item) => item.headline !== "");
+  const headlines = db.prepare("SELECT kind, period, period AS day, input_key AS inputKey, summary_json AS json FROM period_digests WHERE kind = 'day' AND period LIKE ? ORDER BY period").all(`${year}-%`)
+    .filter(digestsWithin(db, groupIds)).map(({ day, json }) => ({ day, headline: text(parse(json)?.headline, 160) })).filter((item) => item.headline !== "");
   return { months, jokes, refOf, headlines, topics: new Map([...refOf].map(([topic, ref]) => [ref, topic])) };
 };
 
@@ -88,7 +89,7 @@ const STORY_SCHEMA = {
   jokes: [{ name: "string", what: "string", refs: [1] }],
 };
 
-const buildPrompt = ({ year, input, phrases, detail }) => ({
+const buildPrompt = ({ year, input, detail }) => ({
   system: [
     "你替一个人写他那些群聊的年度回顾。他自己就在这些群里，看的是热闹和回忆。",
     "只根据输入写，不要编造。输出必须是合法 JSON，不要使用 Markdown，不要输出额外解释。",
@@ -108,7 +109,6 @@ const buildPrompt = ({ year, input, phrases, detail }) => ({
       "第一次提到的产品，输入没说清是什么就直接用原名，绝不猜。",
       "用简体中文。",
     ],
-    saidMost: phrases,
     outputSchema: STORY_SCHEMA,
     input,
   }),
@@ -137,12 +137,12 @@ const topicsShown = (material) => material.months.map(({ month, topics }) => ({
   topics: largest(topics, SHOWN_TOPICS, 1).map((topic) => ({ title: topic.title, ...placeOf(topic) })),
 }));
 
-const writeStory = async (client, { year, material, phrases }) => {
+const writeStory = async (client, { year, material }) => {
   const raw = await callLlm(client, (detail) => {
     const limit = profileFor(detail).digest.period.inputChars;
     const inputs = SUMMARY_CHARS.map((chars) => inputOf(material, chars));
     const input = inputs.find((item) => JSON.stringify(item).length <= limit) ?? inputs.at(-1);
-    return buildPrompt({ year, input, phrases, detail });
+    return buildPrompt({ year, input, detail });
   }, {
     purpose: "year",
     messages: 0,

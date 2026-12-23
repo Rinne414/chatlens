@@ -11,7 +11,7 @@ const path = require("node:path");
 const test = require("node:test");
 const messageStore = require("../src/message_store");
 const store = require("../src/briefing_store");
-const { ensureDigestSchema } = require("../src/digest_store");
+const { ensureDigestSchema, saveDigest } = require("../src/digest_store");
 const { collectYear, phraseOf } = require("../src/year_stats");
 const { materialOf, topicsShown, writeStory } = require("../src/year_engine");
 const { ensureYearSchema, getYear, saveStats, saveStory } = require("../src/year_store");
@@ -131,15 +131,20 @@ test("the stories come from groups an AI may read and point back at the chat", a
   addTopic(db, "1", at("2026-08-05T12:00:00"), "八月的梗");
   addTopic(db, "1", at("2026-09-05T12:00:00"), "九月的事");
   addTopic(db, "2", at("2026-08-06T12:00:00"), "只收图的群");
+  const chunks = new Map(db.prepare("SELECT group_id AS groupId, chunk_id AS id FROM summary_chunks ORDER BY chunk_id DESC").all().map((chunk) => [chunk.groupId, chunk.id]));
+  const digest = (day, inputKey, headline) => saveDigest(db, { kind: "day", period: day, startUnix: 1, endUnix: 2, inputKey, detail: "detailed", model: "m", summary: { headline }, generatedAt: 3, complete: true });
+  digest("2026-08-05", `${chunks.get("1")}d`, "一个群的一天");
+  digest("2026-08-06", `${chunks.get("1")}d,${chunks.get("2")}`, "两个群的一天");
   const material = materialOf(db, 2026, ["1"]);
+  assert.deepEqual(material.headlines.map((item) => item.headline), ["一个群的一天"], "a day's headline speaks of every group in it");
   assert.deepEqual(topicsShown(material).map((month) => [month.month, month.topics.map((topic) => topic.title)]), [["2026-08", ["八月的梗"]], ["2026-09", ["九月的事"]]]);
   const { prompts, client } = await startMock(t, {
     months: [{ month: "2026-08", title: "大家都在玩梗", story: "从一句话开始。", refs: [1, 1, 99] }, { month: "2026-05", title: "没有的月份", story: "编的", refs: [] }],
     jokes: [{ name: "八月的梗", what: "谁都接得上", refs: [1] }, { name: "没说明白", what: "" }],
   });
-  const story = await writeStory(client, { year: 2026, material, phrases: ["难绷 ×90"] });
+  const story = await writeStory(client, { year: 2026, material });
   assert.equal(prompts.length, 1);
-  assert.doesNotMatch(prompts[0], /只收图的群/u);
+  assert.doesNotMatch(prompts[0], /只收图的群|两个群的一天/u);
   assert.deepEqual(story.months.map((month) => [month.month, month.places.map((place) => place.groupId)]), [["2026-08", ["1"]]]);
   assert.deepEqual(story.jokes.map((joke) => joke.name), ["八月的梗"]);
 });

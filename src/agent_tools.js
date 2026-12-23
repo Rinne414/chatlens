@@ -10,7 +10,8 @@
 // Raw messages are given only when the user turned them on in 设置.
 
 const { formatHkt } = require("./unviewed_range");
-const { levelOf } = require("./group_levels");
+const { levelOf, readGroups } = require("./group_levels");
+const { digestsWithin } = require("./digest_store");
 const { periodBounds, isValidPeriod } = require("./digest_periods");
 
 const DAY = 86400;
@@ -57,7 +58,8 @@ const rangeOf = ({ from_day: fromDay, to_day: toDay }, { now, days }) => {
 
 const offsetOf = (value) => Math.max(0, Number.parseInt(value, 10) || 0);
 
-// The groups an agent may read: the ones the user follows.
+// The groups the user follows. One set to 只收图 is listed and not read.
+const NOT_READ = "pictures";
 const followed = ({ db, watchlist }) => {
   const name = db.prepare("SELECT name FROM group_names WHERE group_id = ?");
   return (watchlist ?? []).map((entry) => {
@@ -71,14 +73,18 @@ const chosenGroups = (context, group) => {
   const groups = followed(context);
   const wanted = String(group ?? "").trim().toLowerCase();
   if (wanted.length === 0) {
-    return groups;
+    return groups.filter((item) => item.level !== NOT_READ);
   }
   const exact = groups.filter((item) => item.groupId === wanted || item.name.toLowerCase() === wanted);
   const found = exact.length > 0 ? exact : groups.filter((item) => item.name.toLowerCase().includes(wanted));
   if (found.length === 0) {
     throw new Error(`No followed group matches "${group}". Call list_groups to see their names.`);
   }
-  return found;
+  const readable = found.filter((item) => item.level !== NOT_READ);
+  if (readable.length === 0) {
+    throw new Error(`The user set "${found[0].name}" to pictures only: no AI reads its chat.`);
+  }
+  return readable;
 };
 
 const listGroups = (context) => {
@@ -94,7 +100,7 @@ const listGroups = (context) => {
         name,
         messages_last_7_days: week.messages,
         summarized: notes.first === null ? null : { from_day: dayOf(notes.first), to_day: dayOf(notes.last) },
-        ...(level === "pictures" ? { note: "The user collects only pictures from this group, so there are no summaries." } : {}),
+        ...(level === "pictures" ? { note: "The user collects only pictures from this group, so its chat is not summarized and cannot be read." } : {}),
       };
     }),
   };
@@ -177,22 +183,32 @@ const search = (context, args) => {
   return { from_day: range.fromDay, to_day: range.toDay, ...rest, results: items };
 };
 
-const listReports = ({ db }) => ({
-  digests: exists(db, "period_digests")
-    ? db.prepare("SELECT kind, period, summary_json AS summaryJson FROM period_digests ORDER BY start_unix DESC, kind").all()
-      .map(({ kind, period, summaryJson }) => ({ id: `${kind}:${period}`, headline: parse(summaryJson)?.headline ?? "" }))
-    : [],
-  articles: exists(db, "articles")
-    ? db.prepare("SELECT id, title, from_day, to_day FROM articles WHERE deleted_at IS NULL ORDER BY id DESC").all()
-      .map(({ id, ...rest }) => ({ id: `article:${id}`, ...rest }))
-    : [],
-});
+// Reports written from groups that may all be read. One that also covers
+// another group (since unfollowed, or set to 只收图) is counted, not shown.
+const reportsOf = ({ db, watchlist }) => {
+  const groupIds = readGroups(watchlist);
+  const digests = exists(db, "period_digests") ? db.prepare("SELECT kind, period, input_key AS inputKey, summary_json AS json FROM period_digests ORDER BY start_unix DESC, kind").all() : [];
+  const articles = exists(db, "articles") ? db.prepare("SELECT id, title, from_day, to_day, groups_json AS groupsJson, result_json AS json FROM articles WHERE deleted_at IS NULL ORDER BY id DESC").all() : [];
+  const mayRead = {
+    digests: digests.length === 0 ? [] : digests.filter(digestsWithin(db, groupIds)),
+    articles: articles.filter((article) => (parse(article.groupsJson) ?? [null]).every((group) => groupIds.includes(String(group?.groupId)))),
+  };
+  return { ...mayRead, leftOut: digests.length + articles.length - mayRead.digests.length - mayRead.articles.length };
+};
 
-const readReport = ({ db }, args) => {
+const listReports = (context) => {
+  const { digests, articles, leftOut } = reportsOf(context);
+  return {
+    digests: digests.map(({ kind, period, json }) => ({ id: `${kind}:${period}`, headline: parse(json)?.headline ?? "" })),
+    articles: articles.map(({ id, title, from_day, to_day }) => ({ id: `article:${id}`, title, from_day, to_day })),
+    ...(leftOut > 0 ? { left_out_other_groups: leftOut } : {}),
+  };
+};
+
+const readReport = (context, args) => {
   const [kind, key] = String(args.id ?? "").split(/:(.*)/su);
-  const row = kind === "article" && exists(db, "articles")
-    ? db.prepare("SELECT result_json AS json FROM articles WHERE id = ? AND deleted_at IS NULL").get(Number(key))
-    : exists(db, "period_digests") && db.prepare("SELECT summary_json AS json FROM period_digests WHERE kind = ? AND period = ?").get(kind, key ?? "");
+  const { digests, articles } = reportsOf(context);
+  const row = kind === "article" ? articles.find((article) => String(article.id) === key) : digests.find((digest) => digest.kind === kind && digest.period === key);
   const report = row ? parse(row.json) : null;
   if (report === null) {
     throw new Error(`There is no report "${args.id}". Call list_reports for the ids.`);

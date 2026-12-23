@@ -32,7 +32,10 @@ const fillStore = (file) => {
   note("1", "2026-12-20", { topics: [topic("画风 LoRA 对比", "两版都能用。"), topic("求色图", "有人要图。"), topic("新模型发布", "可以下载了。", "high")], qa: [{ question: "LoRA 要几步", answer: "" }], links: [{ title: "LoRA 教程", url: "https://example.com/a", why: "入门" }], newThings: [] });
   note("2", "2026-12-19", { topics: [topic("晚饭吃什么", "没有结论。", "low")] });
   note("3", "2026-12-20", { topics: [topic("别人的事", "LoRA")] });
-  db.prepare("INSERT INTO period_digests (kind, period, start_unix, end_unix, input_key, detail, model, summary_json, generated_at, complete) VALUES ('day', '2026-12-19', 1, 2, 'k', 'standard', 'm', ?, 3, 1)").run(JSON.stringify({ headline: "平静的一天", summary: "没什么事。" }));
+  const digest = db.prepare("INSERT INTO period_digests (kind, period, start_unix, end_unix, input_key, detail, model, summary_json, generated_at, complete) VALUES (?, ?, 1, 2, ?, 'standard', 'm', ?, 3, 1)");
+  digest.run("day", "2026-12-19", "2", JSON.stringify({ headline: "平静的一天", summary: "没什么事。" }));
+  digest.run("day", "2026-12-20", "1d,3d", JSON.stringify({ headline: "也写了没关注的群", summary: "LoRA" }));
+  digest.run("week", "2026-12-14", "2026-12-19@3,2026-12-20@3", JSON.stringify({ headline: "这周也写了", summary: "LoRA" }));
   return db;
 };
 
@@ -70,6 +73,20 @@ test("a group the user does not follow cannot be read, by name, number or its me
     assert.throws(() => callTool(context, "read_messages", { group }), /No followed group/u);
   }
   assert.doesNotMatch(JSON.stringify(callTool(context, "read_messages", {})), /没关注的话/u);
+});
+
+test("a report that also covers a group nobody may read is counted, not shown", (t) => {
+  const context = withContext(t);
+  assert.deepEqual(callTool(context, "list_reports"), { digests: [{ id: "day:2026-12-19", headline: "平静的一天" }], articles: [], left_out_other_groups: 2 });
+  assert.equal(callTool(context, "read_report", { id: "day:2026-12-19" }).summary, "没什么事。");
+  assert.throws(() => callTool(context, "read_report", { id: "week:2026-12-14" }), /There is no report/u);
+});
+
+test("a group set to 只收图 is listed but not read", (t) => {
+  const context = withContext(t, { rawMessages: true, watchlist: [WATCHLIST[0], { groupId: "2", name: "闲聊群", level: "pictures" }] });
+  assert.equal(callTool(context, "list_groups").groups.length, 2);
+  assert.throws(() => callTool(context, "read_messages", { group: "闲聊" }), /pictures only/u);
+  assert.doesNotMatch(JSON.stringify(callTool(context, "read_messages", { from_day: "2026-12-19" })), /吃了吗/u);
 });
 
 test("raw messages are offered only when the user turned them on", (t) => {

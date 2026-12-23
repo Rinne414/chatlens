@@ -77,4 +77,17 @@ const digestsBetween = (db, kind, fromUnix, toUnix) =>
     .map(rowToDigest)
     .filter((digest) => digest !== null);
 
-module.exports = { KINDS, ensureDigestSchema, getDigest, saveDigest, listDigests, digestsBetween };
+// (digest) => whether every group it was written from is among groupIds: its
+// text names them all, so it may only be passed on whole. A day lists the
+// chunks it came from in input_key ("12d,13"), a week or month its days
+// ("2026-12-01@<made at>").
+const digestsWithin = (db, groupIds) => {
+  const allowed = new Set(groupIds.map(String));
+  const groupOf = new Map(db.prepare("SELECT chunk_id AS id, group_id AS groupId FROM summary_chunks").all().map((row) => [String(row.id), row.groupId]));
+  const parts = (inputKey) => inputKey.split(",").filter((part) => part !== "");
+  const isDayWithin = (inputKey) => parts(inputKey).every((part) => allowed.has(groupOf.get(part.replace(/d$/u, ""))));
+  const days = new Map(db.prepare("SELECT period, input_key AS inputKey FROM period_digests WHERE kind = 'day'").all().map((row) => [row.period, isDayWithin(row.inputKey)]));
+  return ({ kind, period, inputKey }) => (kind === "day" ? isDayWithin(inputKey) : parts(inputKey).every((part) => days.get(part.split("@")[0]) === true));
+};
+
+module.exports = { KINDS, ensureDigestSchema, getDigest, saveDigest, listDigests, digestsBetween, digestsWithin };

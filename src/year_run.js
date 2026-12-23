@@ -48,8 +48,7 @@ const main = async () => {
       console.log("year step=story 0");
       const route = await resolveLlmRoute(config);
       const client = createClient(route.primary, { fallback: route.fallback, onFallback: (error) => markGrokUnavailable(error) });
-      const { phrases } = getYear(db, year).stats;
-      const story = await writeStory(client, { year, material, phrases: phrases.map((phrase) => `${phrase.text} ×${phrase.count}`) });
+      const story = await writeStory(client, { year, material });
       saveStory(db, { year, story: { ...story, model: currentModel(client) } });
     }
     fs.writeFileSync(outputJson, `${JSON.stringify({ year })}\n`, "utf8");
