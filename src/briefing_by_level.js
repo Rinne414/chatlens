@@ -20,7 +20,10 @@ const briefLevelGate = (gate) => ({
 });
 
 // Before anything of a round, and as soon as a level is changed.
-const applyLevels = (db, watchlist) => parkChunks(db, levels.picturesOnly(watchlist));
+const applyLevels = (db, watchlist) => {
+  const pictures = levels.picturesOnly(watchlist);
+  return parkChunks(db, { pictures, read: [...levels.levelMap(watchlist).keys()].filter((groupId) => !pictures.includes(groupId)) });
+};
 
 const closeChunks = (db, groupIds, { watchlist, now, force, gate }) => {
   const split = levels.splitByLevel(groupIds, watchlist);

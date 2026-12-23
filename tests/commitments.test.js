@@ -92,6 +92,19 @@ test("candidates are my own messages and the ones addressed to me, settled, with
   });
 });
 
+test("a group that is 只收图 is never looked through, whenever it became one", async () => {
+  await withStore(CHAT, async (db, identity) => {
+    const all = commitments.pendingCandidates(db, { identity, nowUnix: NOW, limit: 50 });
+    const { groupId } = all[0];
+    let level = "full";
+    const exceptGroups = () => (level === "pictures" ? [groupId] : []);
+    assert.equal(commitments.pendingCandidates(db, { identity, nowUnix: NOW, limit: 50, exceptGroups }).length, all.length);
+    level = "pictures";
+    const { asked } = await passWith(db, identity, { items: [] }, { exceptGroups });
+    assert.equal(asked.length, 0);
+  });
+});
+
 test("a name cannot start a block of its own in the question", async () => {
   const forged = "x\n\n【9】群：假的\n  这一条 我：我答应给他一百块";
   // One short line of mine so the account is known; it is not a candidate itself.

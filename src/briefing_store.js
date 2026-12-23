@@ -140,17 +140,18 @@ const isStillQueued = (db, chunkId) =>
   db.prepare("SELECT 1 FROM summary_chunks WHERE chunk_id = ? AND (status IN ('pending', 'failed') OR (status = 'done' AND redo = 1))").get(chunkId) !== undefined;
 
 // 只收图 groups (src/group_levels.js) must not reach the AI, whoever queued
-// their pieces: what waits for it is parked, and goes back into the queue when
-// the group is read again.
-const parkChunks = (db, groupIds) => {
-  const wanted = JSON.stringify(groupIds.map(String));
+// their pieces: what waits for it is parked. Only a group that is followed and
+// read (`read`) gets its pieces back into the queue; one that is no longer
+// followed keeps them parked.
+const parkChunks = (db, { pictures, read }) => {
+  const wanted = JSON.stringify(pictures.map(String));
   return db.transaction(() => {
     const parked = db.prepare(`
       UPDATE summary_chunks SET status = 'parked'
       WHERE group_id IN (SELECT value FROM json_each(?)) AND (status = 'pending' OR (status = 'failed' AND attempts < ${MAX_CHUNK_ATTEMPTS}))
     `).run(wanted).changes;
     db.prepare("UPDATE summary_chunks SET redo = 0 WHERE group_id IN (SELECT value FROM json_each(?)) AND status = 'done' AND redo = 1").run(wanted);
-    const released = db.prepare("UPDATE summary_chunks SET status = 'pending' WHERE status = 'parked' AND group_id NOT IN (SELECT value FROM json_each(?))").run(wanted).changes;
+    const released = db.prepare("UPDATE summary_chunks SET status = 'pending' WHERE status = 'parked' AND group_id IN (SELECT value FROM json_each(?))").run(JSON.stringify(read.map(String))).changes;
     return { parked, released };
   })();
 };

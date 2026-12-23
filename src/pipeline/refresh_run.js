@@ -386,7 +386,7 @@ const runCommitments = async (db, client, { config, now, gate }) => {
     const identity = messageStore.getSelfIdentity(db, messageStore.selfUinsFromDataPath(config.ntDbDir));
     return await commitments.runCommitmentPass(db, {
       identity,
-      exceptGroups: picturesOnly(config.watchlist),
+      exceptGroups: () => picturesOnly(loadConfig().watchlist),
       callLlm,
       client,
       model: () => currentModel(client),
@@ -567,10 +567,12 @@ const runBriefing = async ({ config, groupIds, now, force }) => {
     const gate = { ...engineOptions(config, route.primary.detail), spendCheck: moneyBudgetCheck(db, config, now) };
     requeueAccountFailuresOnce(db, { now, asJob: route.primary.detail === "detailed" });
     requeueDeclinedOnce(db, { now });
-    levelRun.applyLevels(db, config.watchlist);
+    // Read again: a level may have been changed while this round was still copying and exporting.
+    const { watchlist } = loadConfig();
+    levelRun.applyLevels(db, watchlist);
     // Before anything is summarized: the summaries are for the briefing the reader opens next.
     briefWindow.settle(db, { now });
-    const byLevel = { watchlist: config.watchlist, now, force, log: common.info, gate };
+    const byLevel = { watchlist, now, force, log: common.info, gate };
     const created = levelRun.closeChunks(db, groupIds, byLevel);
     common.progress(`briefing-chunks:${created}`);
     const step = (name, run) => {
@@ -826,4 +828,4 @@ if (require.main === module) {
   common.runMain(main);
 }
 
-module.exports = { runNotesAiAlone };
+module.exports = { runBriefing, runNotesAiAlone };

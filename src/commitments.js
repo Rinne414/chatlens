@@ -140,14 +140,15 @@ const keyOf = (row) => `${row.groupId}|${row.rowId}`;
 
 // Every candidate in the lookback window that still needs asking, oldest
 // first, without its context (cheap: used to decide whether to call at all).
-// exceptGroups: 只收图 groups, whose chat never goes to the AI.
-const pendingRows = (db, { identity, nowUnix, exceptGroups = [] }) => {
+// exceptGroups(): the 只收图 groups right now; their chat never goes to the AI.
+const pendingRows = (db, { identity, nowUnix, exceptGroups = () => [] }) => {
   ensureCommitmentSchema(db);
+  const except = exceptGroups();
   const fromUnix = nowUnix - LOOKBACK_SECONDS;
   const toUnix = nowUnix - SETTLE_SECONDS;
   const settled = new Set(db.prepare("SELECT group_id || '|' || row_id AS key FROM commitment_looked WHERE done = 1 AND sent_at >= ?").all(fromUnix).map((row) => row.key));
   return [...ownMessages(db, { fromUnix, toUnix }), ...toMeMessages(db, { fromUnix, toUnix, identity })]
-    .filter((row) => !settled.has(keyOf(row)) && !exceptGroups.includes(String(row.groupId)))
+    .filter((row) => !settled.has(keyOf(row)) && !except.includes(String(row.groupId)))
     .sort((left, right) => left.sentAt - right.sentAt || String(left.rowId).localeCompare(String(right.rowId)));
 };
 

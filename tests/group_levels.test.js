@@ -195,6 +195,10 @@ test("pieces already queued when a group becomes 只收图 are never sent, and w
   assert.deepEqual([none.done, mock.calls.length], [0, 0]);
   assert.equal(store.chunkStatsInWindow(db, 0)[0].queued, 0, "the briefing does not wait for them either");
 
+  levelRun.applyLevels(db, []);
+  const unfollowed = await levelRun.mapChunks(db, client, { watchlist: [], now: NOW, log: () => {}, gate });
+  assert.equal(unfollowed.done, 0, "no longer following the group does not send them either");
+
   levelRun.applyLevels(db, asFull);
   const both = await levelRun.mapChunks(db, client, { watchlist: asFull, now: NOW, log: () => {}, gate });
   assert.equal(both.done, 2);
