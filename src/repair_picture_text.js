@@ -13,16 +13,23 @@
 //   Only a shared file's name is kept, and rows whose own pictures are all
 //   stickers get the "sticker" kind.
 //
+// - Client tags (2026-12): a client's own tag was read as words, so a message
+//   ended in "nt_1", or was nothing but that when it said "6" or "？！".
+//   Read again from QQ in the same way; a run does only what is still to do.
+//
 //   NTQQ_DB_KEY=... node src/repair_picture_text.js <qqMessageDb> <storeDb>
 // Prints one line: repairResult={...json}
 
 const Database = require("better-sqlite3-multiple-ciphers");
 const messageStore = require("./message_store");
-const { ensureBriefingSchema, setState } = require("./briefing_store");
+const { ensureBriefingSchema, getState, setState } = require("./briefing_store");
 const { getMessageText, extractMediaRefs, labelStickerRefs } = require("./export_group_recent");
 const { messagePictures } = require("./picture_elements");
 
 const REPAIR_STATE_KEY = "picture_text_repair_v1";
+const CLIENT_TAG_STATE_KEY = "client_tag_repair_v1";
+const CLIENT_TAG = /(?<!\S)nt_\d(?!\S)/u;
+const CLIENT_TAG_ALL = /(?<!\S)nt_\d(?!\S)/gu;
 const LEFTOVER = /(?:\{[0-9A-Fa-f-]{36}\}|[0-9A-Fa-f]{32})\.[A-Za-z0-9]{2,5}|multimedia\.nt\.qq\.com\.cn/u;
 const LEFTOVER_ALL = /(?:\{[0-9A-Fa-f-]{36}\}|[0-9A-Fa-f]{32})\.[A-Za-z0-9]{2,5}(?: \[[^\]\n]{1,20}\])?|multimedia\.nt\.qq\.com\.cn/gu;
 
@@ -120,6 +127,38 @@ const repairTextRows = (store, bodyOf) => {
   return result;
 };
 
+const withoutTag = (text) => text.replace(CLIENT_TAG_ALL, " ").replace(/ {2,}/gu, " ").trim();
+
+// Rows QQ no longer has lose the tag by its shape; one that is only the tag
+// stays, because what it said is not known. A message taken back since then
+// has another body in QQ: the words stored here are kept.
+const repairClientTags = (store, bodyOf) => {
+  const rows = store.prepare(`
+    SELECT group_id AS groupId, row_id AS rowId, sent_at AS sentAt, speaker, speaker_uin AS speakerUin, text
+    FROM messages WHERE is_media = 0 AND text LIKE '%nt\\__%' ESCAPE '\\'
+  `).all().filter((row) => CLIENT_TAG.test(row.text));
+  const update = store.prepare("UPDATE messages SET text = ? WHERE group_id = ? AND row_id = ?");
+  const remove = store.prepare("DELETE FROM messages WHERE group_id = ? AND row_id = ?");
+  const result = { checked: rows.length, fromQq: 0, byShape: 0, updated: 0, removed: 0 };
+  for (const row of rows) {
+    const known = withoutTag(row.text);
+    const hex = bodyOf(row.groupId, row.rowId);
+    const read = hex === null ? null : messageStore.lightCleanText(getMessageText(hex));
+    const isSame = read !== null && known.split(/\s+/u).every((word) => read.includes(word));
+    const fresh = isSame ? read : known;
+    result[isSame ? "fromQq" : "byShape"] += 1;
+    if (fresh !== "" && fresh !== row.text) {
+      update.run(fresh, row.groupId, row.rowId);
+      result.updated += 1;
+    } else if (fresh === "" && hex !== null && messagePictures(hex).length > 0) {
+      ensureMediaRow(store, row, hex);
+      remove.run(row.groupId, row.rowId);
+      result.removed += 1;
+    }
+  }
+  return result;
+};
+
 const stickerKinds = (kinds) => [...new Set(kinds.split(",").filter(Boolean).map((kind) => (kind === "image" ? "sticker" : kind)))].join(",");
 
 const repairMediaRows = (store, bodyOf) => {
@@ -152,13 +191,26 @@ const repairMediaRows = (store, bodyOf) => {
 };
 
 const repairStore = ({ store, bodyOf, now = Math.floor(Date.now() / 1000) }) => {
-  let result = null;
+  const result = {};
+  const once = (key, work) => {
+    if (getState(store, key, null) === null) {
+      work();
+      setState(store, key, { doneAt: now });
+    }
+  };
   store.transaction(() => {
-    result = { text: repairTextRows(store, bodyOf), media: repairMediaRows(store, bodyOf) };
-    setState(store, REPAIR_STATE_KEY, { doneAt: now });
+    once(REPAIR_STATE_KEY, () => {
+      result.text = repairTextRows(store, bodyOf);
+      result.media = repairMediaRows(store, bodyOf);
+    });
+    once(CLIENT_TAG_STATE_KEY, () => {
+      result.tags = repairClientTags(store, bodyOf);
+    });
   })();
   return result;
 };
+
+const repairDone = (store) => [REPAIR_STATE_KEY, CLIENT_TAG_STATE_KEY].every((key) => getState(store, key, null) !== null);
 
 const main = () => {
   const [qqMessageDb, storeDb] = process.argv.slice(2);
@@ -181,4 +233,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { REPAIR_STATE_KEY, repairStore, ensureMediaRow, stripLeftovers, stickerKinds };
+module.exports = { REPAIR_STATE_KEY, CLIENT_TAG_STATE_KEY, repairStore, repairDone, ensureMediaRow, stripLeftovers, stickerKinds };

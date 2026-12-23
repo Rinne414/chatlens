@@ -198,7 +198,7 @@ const parseProtobufFields = (buf) => {
       if (length === null || afterLength + length > buf.length) {
         return null;
       }
-      fields.push({ wireType, slice: buf.subarray(afterLength, afterLength + length) });
+      fields.push({ fieldNumber, wireType, slice: buf.subarray(afterLength, afterLength + length) });
       i = afterLength + length;
     } else if (wireType === 5) {
       if (i + 4 > buf.length) {
@@ -247,6 +247,14 @@ const sliceLooksLikeText = (slice) => {
   return !(/^[0-9a-fA-F]{16,}$/u.test(text) || /[\\/]/u.test(text) || /^https?:/iu.test(text) || /^[A-Za-z0-9+/=_-]{24,}$/u.test(text));
 };
 
+// The field a text element keeps its words in: whatever is there was typed,
+// also "6", "？！", a link or a name of one sign, which the guess above drops.
+const TEXT_FIELD = 45101;
+// Newer clients write a tag of their own ("nt_1") beside the elements.
+const CLIENT_TAG_FIELD = 49154;
+
+const isCleanText = (slice) => slice.length > 0 && !/[\u0000-\u0008\u000e-\u001f\ufffd]/u.test(slice.toString("utf8"));
+
 const extractProtobufText = (hex) => {
   if (hex === null || hex.length === 0) {
     return "";
@@ -269,10 +277,10 @@ const extractProtobufText = (hex) => {
       return;
     }
     for (const field of fields) {
-      if (field.wireType !== 2) {
+      if (field.wireType !== 2 || field.fieldNumber === CLIENT_TAG_FIELD) {
         continue;
       }
-      if (sliceLooksLikeText(field.slice)) {
+      if (field.fieldNumber === TEXT_FIELD ? isCleanText(field.slice) : sliceLooksLikeText(field.slice)) {
         const value = field.slice.toString("utf8").trim();
         if (value.length > 0 && !seen.has(value)) {
           seen.add(value);

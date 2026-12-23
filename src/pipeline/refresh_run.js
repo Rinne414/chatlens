@@ -22,7 +22,7 @@ const { REMOTE_LIFETIME_SECONDS, ingestPictures, pendingQqPreviews, copyQqPrevie
 const lateRows = require("../late_rows");
 const qqFill = require("../qq_fill");
 const reviewStore = require("../review_store");
-const { REPAIR_STATE_KEY } = require("../repair_picture_text");
+const { repairDone } = require("../repair_picture_text");
 const { backfillStarts, recordFailedExport } = require("../backfill_replies");
 const engine = require("../briefing_engine");
 const briefWindow = require("../brief_window");
@@ -224,12 +224,12 @@ const saveRecoveryProgress = (slice, now, complete) => {
   }
 };
 
-// Rows stored before v0.0.14 carry picture leftovers as text; repaired once
-// (src/repair_picture_text.js, which records when it is done).
+// Rows stored by older versions carry picture leftovers or a client's tag as
+// text; each is repaired once (src/repair_picture_text.js keeps track).
 const pictureTextRepairDone = () => {
   const db = ensureBriefingSchema(messageStore.openStore(common.storeDbPath));
   try {
-    return getState(db, REPAIR_STATE_KEY, null) !== null;
+    return repairDone(db);
   } finally {
     db.close();
   }

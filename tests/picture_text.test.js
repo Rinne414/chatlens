@@ -11,7 +11,7 @@ const test = require("node:test");
 const Database = require("better-sqlite3-multiple-ciphers");
 const messageStore = require("../src/message_store");
 const pictureStore = require("../src/picture_store");
-const { ensureBriefingSchema, getState } = require("../src/briefing_store");
+const { ensureBriefingSchema, getState, setState } = require("../src/briefing_store");
 const { messagePictures, STICKER_SEQ_BASE } = require("../src/picture_elements");
 const { getMessageText, labelStickerRefs } = require("../src/export_group_recent");
 const repair = require("../src/repair_picture_text");
@@ -171,6 +171,35 @@ test("the one-time repair re-extracts stored rows and records that it ran", () =
     db.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a client's own tag is not read as words, and short words are kept", () => {
+  const body = (...said) => Buffer.concat([...said.map((text) => fieldBytes(40800, textElement(text))), fieldBytes(40800, Buffer.concat([fieldVarint(45001, 7), fieldBytes(49154, "nt_1")]))]).toString("hex");
+  assert.equal(getMessageText(body("生日快乐")), "生日快乐");
+  assert.equal(getMessageText(body("6")), "6");
+  assert.equal(getMessageText(body("？！")), "？！");
+  assert.equal(getMessageText(body("@某人", " 😃")), "@某人 😃");
+  assert.equal(getMessageText(body("看这个 ", "https://example.com/a/b")), "看这个 https://example.com/a/b");
+  assert.equal(getMessageText(body("nt_1 是什么")), "nt_1 是什么");
+});
+
+test("stored rows that end in the tag, or are only the tag, are read again once", () => {
+  const db = ensureBriefingSchema(messageStore.openStore(":memory:"));
+  setState(db, repair.REPAIR_STATE_KEY, { doneAt: 1 });
+  const add = db.prepare("INSERT INTO messages (group_id, row_id, sent_at, speaker, text, is_media, media_kinds, speaker_uin) VALUES ('1', ?, 5, '甲', ?, 0, '', '9')");
+  for (const [id, text] of [["1", "生日快乐 nt_1"], ["2", "nt_1"], ["3", "@某人 nt_1 早"], ["4", "nt_1"], ["5", "print_1 说的 nt_12"], ["6", "说过的话 nt_1"]]) {
+    add.run(id, text);
+  }
+  const bodies = { 1: fieldBytes(40800, textElement("生日快乐")).toString("hex"), 2: fieldBytes(40800, textElement("6")).toString("hex"), 6: fieldBytes(40800, textElement("撤回了一条消息")).toString("hex") };
+  const bodyOf = (_group, id) => bodies[id] ?? null;
+  assert.equal(repair.repairDone(db), false);
+  const result = repair.repairStore({ store: db, bodyOf, now: 7 });
+  assert.equal(result.text, undefined);
+  assert.deepEqual(result.tags, { checked: 5, fromQq: 2, byShape: 3, updated: 4, removed: 0 });
+  assert.deepEqual(db.prepare("SELECT text FROM messages ORDER BY row_id").all().map((row) => row.text), ["生日快乐", "6", "@某人 早", "nt_1", "print_1 说的 nt_12", "说过的话"]);
+  assert.equal(repair.repairDone(db), true);
+  assert.deepEqual(repair.repairStore({ store: db, bodyOf, now: 8 }), {});
+  db.close();
 });
 
 test("the chat shows stickers small and plays the original on click", () => {
