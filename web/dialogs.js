@@ -98,8 +98,9 @@ const notifyError = (error) => notify(error?.message ?? String(error), { isError
 
 const WAITING_SHOWS_AFTER_SECONDS = 2;
 
-const waiting = (label, hint = "") => {
-  const started = Date.now();
+// since: when the work began (ms), for a page opened while it was already going.
+const waiting = (label, hint = "", since = Date.now()) => {
+  const started = since;
   const elapsed = el("span", { class: "cc-waiting-elapsed" });
   const node = el("span", { class: "cc-waiting", role: "status" }, el("span", { class: "cc-waiting-dot" }), label, elapsed);
   const timer = setInterval(() => {

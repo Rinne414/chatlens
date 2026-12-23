@@ -33,6 +33,7 @@ const paletteEntries = (sources, rawQuery) => {
     { kind: "command", label: "切换夜间 / 日间模式 / 跟随系统", hint: "命令", keywords: "主题 暗色 深色 theme dark system", action: { type: "theme" } },
     { kind: "command", label: "问答库", hint: "回顾", keywords: "问答 问题 回答 qa faq 提问", action: { type: "library", library: "qa" } },
     { kind: "command", label: "资源库", hint: "回顾", keywords: "资源 链接 新东西 模型 工具 link resource", action: { type: "library", library: "resource" } },
+    { kind: "command", label: "写成文章", hint: "回顾", keywords: "文章 总结 几天 多个群 article", action: { type: "page", view: "article" } },
     { kind: "command", label: "我的页面", hint: "命令", keywords: "我 自己 个人页 me profile", action: { type: "me" } },
     { kind: "command", label: "键盘快捷键", hint: "命令 · ?", keywords: "快捷键 按键 键盘 keys shortcuts help", action: { type: "keys" } },
     ...sources.groups.map((group) => ({ kind: "group", label: group.name, hint: "Enter 打开聊天 · Shift+Enter 群页", keywords: `群 ${group.groupId}`, action: { type: "chat", groupId: group.groupId, groupName: group.name } })),

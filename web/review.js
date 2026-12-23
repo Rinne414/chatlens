@@ -963,6 +963,14 @@ const reviewMainContent = (showResults, report) => {
   return reviewMainIsEmpty() ? reviewIdle() : reviewDayContent();
 };
 
+// 「写成文章」 (article.js): from here with the day on screen already chosen.
+const reviewArticleEntry = () => el("button", {
+  class: "btn review-article",
+  type: "button",
+  title: "选几个群、几天，写成一篇从头读到尾的文章",
+  onclick: () => openArticleView(reviewState.day === null ? {} : { fromDay: reviewState.day, toDay: reviewState.day }),
+}, "把几天写成文章");
+
 const renderReviewView = () => {
   const root = $("#view-review");
   if (root === null) {
@@ -975,8 +983,8 @@ const renderReviewView = () => {
   const selected = report === null ? null : digestKey(report.kind, report.period);
   // While the reports sit in the main column the side holds only the calendar.
   const side = idle
-    ? [reviewCalendar()]
-    : [reviewCalendar(), digestReportList("week", reviewPickReport, selected), digestReportList("month", reviewPickReport, selected)];
+    ? [reviewCalendar(), reviewArticleEntry()]
+    : [reviewCalendar(), reviewArticleEntry(), digestReportList("week", reviewPickReport, selected), digestReportList("month", reviewPickReport, selected)];
   const hasSide = side.some((part) => part !== null);
   setChildren(root, el("div", { class: `review-page ${hasSide ? "" : "no-side"}` },
     reviewSearchBar(),

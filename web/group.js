@@ -397,6 +397,7 @@ const groupHeader = (data) => {
         onclick: () => openMessagesView({ groupId: data.groupId, groupName: data.name, fromLastRead: true, origin: groupOrigin() }),
       }, "从上次读到的继续"),
       el("button", { class: "btn", type: "button", onclick: () => openGroupGallery({}) }, "看这段时间的图"),
+      el("button", { class: "btn", type: "button", title: "把所选的日子写成一篇从头读到尾的文章", onclick: () => openArticleView({ groupIds: [data.groupId], ...groupRangeDays() }) }, "写成文章"),
       groupLevelSwitch(data.groupId, data.name)));
 };
 

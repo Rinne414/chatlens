@@ -321,7 +321,7 @@ const app = {
   },
 };
 
-const VIEW_TITLES = { brief: "简报", review: "回顾", bookmarks: "收藏", ask: "问群聊", trends: "热点", group: "群", backup: "备份", run: "自定义总结", messages: "消息", history: "历史报告", media: "画廊", qqcollect: "QQ 收藏图", knowledge: "咒语库", watchlist: "关注群", reader: "阅读报告", storage: "存储", settings: "设置" };
+const VIEW_TITLES = { brief: "简报", review: "回顾", bookmarks: "收藏", ask: "问群聊", article: "写成文章", trends: "热点", group: "群", backup: "备份", run: "自定义总结", messages: "消息", history: "历史报告", media: "画廊", qqcollect: "QQ 收藏图", knowledge: "咒语库", watchlist: "关注群", reader: "阅读报告", storage: "存储", settings: "设置" };
 const NAV_ICONS = { brief: "📰", review: "📅", bookmarks: "🔖", ask: "🔎", trends: "🔥", group: "👥", backup: "📦", run: "▶", messages: "💬", history: "📚", media: "🖼️", qqcollect: "📥", knowledge: "🔮", watchlist: "⭐", storage: "💾", settings: "⚙️" };
 const KIND_ICONS = { image: "📷", video: "🎬", sticker: "😃", face: "😃", emoji: "😃", audio: "🎵", file: "📎" };
 const KIND_LABELS = { image: "图片", video: "视频", sticker: "表情", face: "表情", emoji: "表情", audio: "语音", file: "文件" };
@@ -552,7 +552,7 @@ const hktToUnix = (text) => {
 
 // Views reached from a page rather than the rail highlight their parent entry.
 // 关注群 is opened from the rail's 关注的群 and the 群 page, so 群 lights up.
-const NAV_PARENT = { run: "brief", reader: "brief", history: "settings", watchlist: "group" };
+const NAV_PARENT = { run: "brief", reader: "brief", history: "settings", watchlist: "group", article: "review" };
 
 // Run when the user leaves a view: overlays belong to the view that opened them.
 const VIEW_LEAVE_HOOKS = [];
@@ -2538,6 +2538,8 @@ const renderCurrentView = () => {
     renderReviewView();
   } else if (app.view === "ask") {
     renderAskView();
+  } else if (app.view === "article") {
+    renderArticleView();
   } else if (app.view === "trends") {
     renderTrendsView();
   } else if (app.view === "group") {
@@ -2585,6 +2587,10 @@ const openView = (name) => {
   }
   if (name === "ask") {
     openAskView();
+    return;
+  }
+  if (name === "article") {
+    openArticleView();
     return;
   }
   if (name === "trends") {

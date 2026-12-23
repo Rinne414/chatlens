@@ -15,6 +15,7 @@ const llmOps = require("./llm_ops");
 const grokOps = require("./grok_ops");
 const digestOps = require("./digest_ops");
 const askOps = require("./ask_ops");
+const articleOps = require("./article_ops");
 const personaOps = require("./persona_ops");
 const reviewOps = require("./review_ops");
 const knowledgeAigc = require("./knowledge_aigc");
@@ -1100,6 +1101,29 @@ const handleApi = async (request, response, url, { remote = false } = {}) => {
     if (request.method === "POST" && url.pathname === "/api/digest/generate") {
       sendJson(response, 200, digestOps.generateDigest(await readBody(request)));
       return;
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/article") {
+      sendJson(response, 200, articleOps.status({ offset: url.searchParams.get("offset") }));
+      return;
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/article/plan") {
+      sendJson(response, 200, articleOps.plan({ groupIds: url.searchParams.get("groupIds"), fromDay: url.searchParams.get("from"), toDay: url.searchParams.get("to") }));
+      return;
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/article/item") {
+      sendJson(response, 200, articleOps.item({ id: url.searchParams.get("id") }));
+      return;
+    }
+
+    if (request.method === "POST" && url.pathname.startsWith("/api/article")) {
+      const actions = { "/api/article": articleOps.start, "/api/article/fill": articleOps.fill, "/api/article/delete": articleOps.remove, "/api/article/restore": articleOps.restore };
+      if (Object.hasOwn(actions, url.pathname)) {
+        sendJson(response, 200, actions[url.pathname](await readBody(request)));
+        return;
+      }
     }
 
     if (request.method === "POST" && url.pathname === "/api/ask") {

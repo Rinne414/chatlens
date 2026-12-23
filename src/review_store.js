@@ -278,6 +278,16 @@ const dayReview = (db, { day, now }) => {
 
 /* ---------- 补齐: turn a day's uncovered messages into chunks ---------- */
 
+// Text messages of some groups on one day: how many a finished summary holds,
+// how many wait in the queue, how many nothing holds yet.
+const summaryCounts = (db, { day, groupIds }) => {
+  const bounds = dayBounds(day);
+  const tags = groupIds.flatMap((groupId) => tagCoverage(dayTextMessages(db, groupId, bounds), chunksOverlapping(db, groupId, bounds)));
+  const summarized = tags.filter((tag) => tag === "done").length;
+  const queued = tags.filter((tag) => tag === "pending" || tag === "failed").length;
+  return { messages: tags.length, summarized, queued, missing: tags.length - summarized - queued };
+};
+
 const planBackfill = (db, { day, now, groupIds = null, maxMessages }) => {
   const bounds = dayBounds(day);
   const activity = groupActivity(db, bounds).filter((row) => groupIds === null || groupIds.includes(row.groupId));
@@ -305,9 +315,9 @@ const planBackfill = (db, { day, now, groupIds = null, maxMessages }) => {
 
 // asDetailedJob: part of a detailed-level job (only the detailed provider
 // summarizes it, at its chunk size) rather than an ordinary 补齐.
-const backfillDay = (db, { day, now, asDetailedJob = false, maxMessages }) => {
+const backfillDay = (db, { day, now, asDetailedJob = false, maxMessages, groupIds = null }) => {
   briefingStore.ensureBriefingSchema(db);
-  const plans = planBackfill(db, { day, now, maxMessages });
+  const plans = planBackfill(db, { day, now, maxMessages, groupIds });
   db.transaction(() => {
     for (const plan of plans) {
       briefingStore.insertChunk(db, { ...plan, createdAt: now, redo: asDetailedJob ? 1 : 0 });
@@ -483,6 +493,7 @@ module.exports = {
   uncoveredRuns,
   dayReview,
   planBackfill,
+  summaryCounts,
   backfillDay,
   searchTerms,
   search,
