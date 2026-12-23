@@ -7,7 +7,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 
-const { describeJobFailure } = require("../src/server/job_failure");
+const { describeJobFailure, isProgressLine, wasInterrupted } = require("../src/server/job_failure");
 
 // The shape Node prints for an uncaught SqliteError, followed by runMain's line.
 const WRONG_KEY_LOG = [
@@ -49,4 +49,37 @@ test("progress markers and stack frames are never shown as the reason", () => {
 
 test("an empty log falls back to the exit code", () => {
   assert.equal(describeJobFailure([], 1), "进程退出码 1");
+});
+
+/* ---------- a job that was cut off is not a job that failed ---------- */
+
+// 2026-12-21: Windows shut down in the middle of a refresh, and the next start
+// said 「上次刷新出错：briefing map ok group=… messages=7」.
+test("a line that reports progress is never shown as the reason", () => {
+  const log = ["progress=ai-start", "briefing map ok group=1 messages=7"];
+
+  assert.equal(describeJobFailure(log, 1), "进程退出码 1");
+  assert.equal(describeJobFailure(["briefing reduce group=1 chunks=3 mode=mapreduce"], 1), "进程退出码 1");
+  assert.equal(describeJobFailure(["briefing map ok group=1 messages=7 (detailed job)"], 1), "进程退出码 1");
+});
+
+test("a step that failed is still the reason when progress lines follow it", () => {
+  const log = ["briefing map failed group=1: LLM request failed. StatusCode=500", "briefing map ok group=2 messages=9"];
+
+  assert.match(describeJobFailure(log, 1), /StatusCode=500/u);
+});
+
+test("ended from outside (shutdown, closed session, terminated) counts as interrupted, a crash does not", () => {
+  for (const ended of [{ code: 1073807364, signal: null }, { code: 3221225786, signal: null }, { code: null, signal: "SIGTERM" }, { code: null, signal: "SIGHUP" }]) {
+    assert.equal(wasInterrupted(ended), true, JSON.stringify(ended));
+  }
+  for (const failed of [{ code: 1, signal: null }, { code: 0, signal: null }, { code: 134, signal: null }, { code: null, signal: "SIGKILL" }, { code: null, signal: "SIGSEGV" }]) {
+    assert.equal(wasInterrupted(failed), false, JSON.stringify(failed));
+  }
+});
+
+test("a progress line an older version saved as the error is recognised", () => {
+  assert.equal(isProgressLine("briefing map ok group=996 messages=7"), true);
+  assert.equal(isProgressLine("导出消息失败（退出码 1）"), false);
+  assert.equal(isProgressLine(null), false);
 });

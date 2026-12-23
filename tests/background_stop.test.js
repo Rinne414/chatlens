@@ -27,6 +27,8 @@ state.loadConfig = () => ({ ...realLoadConfig(), ntDbDir: "somewhere", watchlist
 secrets.hasSecret = () => true;
 
 const background = require("../src/server/background");
+// Once, at the end: after stop() the console counts as closing for good.
+test.after(() => background.stop());
 
 const until = async (check, what) => {
   for (let tries = 0; tries < 200; tries += 1) {
@@ -38,8 +40,7 @@ const until = async (check, what) => {
   assert.fail(`timed out waiting for ${what}`);
 };
 
-test("a running refresh can be stopped: its process ends and it is not a failure", async (t) => {
-  t.after(() => background.stop());
+test("a running refresh can be stopped: its process ends and it is not a failure", async () => {
   assert.deepEqual(background.runNow({ force: false }), { started: true });
   await until(() => background.getStatus().phase === "ingest", "the step line");
   assert.equal(background.getStatus().running, true);
@@ -54,4 +55,20 @@ test("a running refresh can be stopped: its process ends and it is not a failure
   assert.equal(spawned.length, 1);
   assert.notEqual(spawned[0].exitCode ?? spawned[0].signalCode, null, "the process is gone");
   assert.deepEqual(background.stopRun(), { stopped: false, reason: "not-running" });
+});
+
+test("a refresh something else ended (a shutdown) is not recorded as a failure", async () => {
+  assert.deepEqual(background.runNow({ force: false }), { started: true });
+  await until(() => background.getStatus().phase === "ingest", "the step line");
+  const before = background.getStatus().lastFinishedAt;
+
+  // What Windows does at shutdown: the process is gone with DBG_TERMINATE_PROCESS.
+  spawned.at(-1).emit("close", 0x40010004, null);
+  const after = background.getStatus();
+  spawned.at(-1).kill();
+
+  assert.equal(after.running, false);
+  assert.equal(after.lastError, null);
+  assert.equal(after.lastFinishedAt, before, "the last finished refresh stays the one on record");
+  assert.ok(after.log.some((line) => line.includes("被中断")), "the log says the round was cut off");
 });

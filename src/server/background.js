@@ -11,7 +11,7 @@ const path = require("node:path");
 const { spawn } = require("node:child_process");
 const state = require("./toolkit_state");
 const jobs = require("./run_jobs");
-const { describeJobFailure } = require("./job_failure");
+const { describeJobFailure, isProgressLine, wasInterrupted } = require("./job_failure");
 const platform = require("../platform");
 const secrets = require("../secrets");
 const { notify } = require("../notify");
@@ -54,7 +54,8 @@ const loadSavedStatus = () => {
       lastStartedAt: saved.lastStartedAt ?? null,
       lastFinishedAt: saved.lastFinishedAt ?? null,
       lastResult: saved.lastResult ?? null,
-      lastError: saved.lastError ?? null,
+      // v0.0.35 and earlier saved a progress line as the error when a shutdown cut a refresh off.
+      lastError: isProgressLine(saved.lastError) ? null : saved.lastError ?? null,
     };
   } catch {
     return { lastStartedAt: null, lastFinishedAt: null, lastResult: null, lastError: null };
@@ -386,6 +387,15 @@ const tick = ({ force }) => {
     if (wasStopped && !stopping) {
       // Ended by 「停下这一轮」: what was stored stays, the last finished
       // refresh stays the one on record, and the next round comes as usual.
+      status.lastStoppedAt = new Date().toISOString();
+      schedule();
+      return;
+    }
+    if (wasInterrupted({ code, signal }) && !stopping) {
+      // The computer is shutting down, or something else ended the process:
+      // not a failure of the refresh. The last finished one stays on record,
+      // and the next round picks up what this one left.
+      logLine("这一轮刷新被中断，下一轮会接着做");
       status.lastStoppedAt = new Date().toISOString();
       schedule();
       return;
