@@ -32,14 +32,17 @@ const idOf = (entry) => String((typeof entry === "string" ? entry : entry?.group
 // Map groupId -> level of every followed group.
 const levelMap = (watchlist) => new Map((watchlist ?? []).map((entry) => [idOf(entry), levelOf(entry)]));
 
-// groupIds split by level, in their own order.
+// groupIds split by level, in their own order. One that is not followed (any
+// more) is in none of them, so it is not read.
 const splitByLevel = (groupIds, watchlist) => {
   const levels = levelMap(watchlist);
-  const at = (level) => groupIds.filter((groupId) => (levels.get(String(groupId)) ?? DEFAULT_LEVEL) === level);
+  const at = (level) => groupIds.filter((groupId) => levels.get(String(groupId)) === level);
   return { full: at("full"), brief: at("brief"), pictures: at("pictures") };
 };
 
 const picturesOnly = (watchlist) => (watchlist ?? []).filter((entry) => levelOf(entry) === "pictures").map(idOf);
+// The groups whose chat may go to the AI: followed, and not 只收图.
+const readGroups = (watchlist) => (watchlist ?? []).filter((entry) => levelOf(entry) !== "pictures").map(idOf);
 
 // Topics the briefing lists from a group: the unimportant ones never, and from
 // a 只看大事 group only the important ones.
@@ -50,4 +53,4 @@ const isReading = (visit, now) => {
   return Number.isFinite(at) && at > 0 && now - at < READING_SECONDS;
 };
 
-module.exports = { LEVELS, DEFAULT_LEVEL, BRIEF_ENGINE, READING_SECONDS, isLevel, levelOf, levelMap, splitByLevel, picturesOnly, isShownTopic, isReading };
+module.exports = { LEVELS, DEFAULT_LEVEL, BRIEF_ENGINE, READING_SECONDS, isLevel, levelOf, levelMap, splitByLevel, picturesOnly, readGroups, isShownTopic, isReading };

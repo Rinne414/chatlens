@@ -77,7 +77,8 @@ test("an entry without a level, or with an unknown one, is read in full", () => 
   assert.equal(levels.levelOf({ groupId: "1" }), "full");
   assert.equal(levels.levelOf("1"), "full");
   assert.equal(levels.levelOf({ groupId: "1", level: "nonsense" }), "full");
-  assert.deepEqual(levels.splitByLevel(["3", "1", "2", "9"], WATCHLIST), { full: ["1", "9"], brief: ["2"], pictures: ["3"] });
+  assert.deepEqual(levels.splitByLevel(["3", "1", "2", "9"], WATCHLIST), { full: ["1"], brief: ["2"], pictures: ["3"] }, "9 is not followed: not read at all");
+  assert.deepEqual(levels.readGroups([...WATCHLIST, "8"]), ["1", "2", "8"]);
 });
 
 test("只收图 never becomes a chunk; 只看大事 waits for bigger ones and is asked at the standard level", async (t) => {
