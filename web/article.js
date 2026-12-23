@@ -293,7 +293,8 @@ const articleWaiting = () => {
 
 /* ---------- reading ---------- */
 
-const articlePlace = (place) => el("button", {
+// The group's name is only said when the section draws on more than one.
+const articlePlace = (place, _, places) => el("button", {
   class: "article-place",
   type: "button",
   title: `打开「${place.groupName}」当时的聊天`,
@@ -301,7 +302,7 @@ const articlePlace = (place) => el("button", {
     groupId: place.groupId, groupName: place.groupName, fromUnix: place.startSentAt - 600,
     scrollToTime: place.startSentAt, scrollToRowIds: place.rowId ? [place.rowId] : [], origin: ARTICLE_ORIGIN,
   }),
-}, `${place.groupName} ${unixToHkt(place.startSentAt).slice(5, 16)}`);
+}, `${new Set(places.map((item) => item.groupId)).size > 1 ? `${place.groupName} ` : ""}${unixToHkt(place.startSentAt).slice(5, 16)}`);
 
 const articleSection = (section) => el("section", { class: "article-section" },
   section.heading === "" ? null : el("h3", {}, section.heading),

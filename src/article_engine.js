@@ -39,9 +39,22 @@ const marks = (list) => list.map(() => "?").join(", ");
 
 const rangeOf = ({ fromDay, toDay }) => ({ startUnix: periodBounds("day", fromDay).startUnix, endUnix: periodBounds("day", toDay).endUnix });
 
-const daysOf = ({ fromDay, toDay }) => {
-  const { startUnix, endUnix } = rangeOf({ fromDay, toDay });
-  return Array.from({ length: Math.round((endUnix - startUnix) / DAY) }, (_, index) => new Date((startUnix + index * DAY + 8 * 3600) * 1000).toISOString().slice(0, 10));
+const dayText = (unix) => new Date((unix + 8 * 3600) * 1000).toISOString().slice(0, 10);
+
+// The chosen days on which these groups can have messages: a choice that
+// starts long before the first one, or ends in the future, is cut to them.
+const daysOf = (db, { groupIds, fromDay, toDay }) => {
+  // Two look-ups in the index; one query asking for both reads the whole group.
+  const ends = db.prepare("SELECT (SELECT MIN(sent_at) FROM messages WHERE group_id = @groupId) AS first, (SELECT MAX(sent_at) FROM messages WHERE group_id = @groupId) AS last");
+  const rows = groupIds.map((groupId) => ends.get({ groupId })).filter((row) => row.first !== null);
+  if (rows.length === 0) {
+    return [];
+  }
+  const range = rangeOf({ fromDay, toDay });
+  const dayStart = (unix) => rangeOf({ fromDay: dayText(unix), toDay: dayText(unix) }).startUnix;
+  const startUnix = Math.max(range.startUnix, dayStart(Math.min(...rows.map((row) => row.first))));
+  const endUnix = Math.min(range.endUnix, dayStart(Math.max(...rows.map((row) => row.last))) + DAY);
+  return startUnix >= endUnix ? [] : Array.from({ length: Math.round((endUnix - startUnix) / DAY) }, (_, index) => dayText(startUnix + index * DAY));
 };
 
 // The finished chunk summaries of the chosen groups and days, by time. `ref`
@@ -97,7 +110,7 @@ const articleInput = (chunks, maxChars) => {
 // { messages, summarized, queued, missing }.
 const coverageOf = (db, { groupIds, fromDay, toDay }) => {
   const total = { messages: 0, summarized: 0, queued: 0, missing: 0 };
-  for (const day of daysOf({ fromDay, toDay })) {
+  for (const day of daysOf(db, { groupIds, fromDay, toDay })) {
     const counts = review.summaryCounts(db, { day, groupIds });
     for (const key of Object.keys(total)) {
       total[key] += counts[key];
@@ -127,7 +140,7 @@ const buildPrompt = ({ parts, groups, fromDay, toDay, focus, detail }) => ({
       "读者只有几分钟，写给一个聪明但不在群里的人看：先想清楚哪几件事值得他知道，其余的不写。宁可少写几件，把每件讲明白。",
       "lead 是开头一段，2-3 句，每句不长，先说完最值得知道的事。",
       "sections 按事情分，不按群分，也不按时间记流水账。同一件事几个群都在聊，就写在一起，并写清哪个群怎么说。",
-      "每一节只讲一件事：怎么回事，为什么有人在意，关键的分歧或进展，现在到哪一步。第一次提到的产品、工具、黑话，用半句话说明它是什么。",
+      "每一节只讲一件事：怎么回事，为什么有人在意，关键的分歧或进展，现在到哪一步。第一次提到的工具、黑话，输入里说清楚了是什么，就用半句话带过；没说清楚就直接用原名，绝不猜它是什么、是哪家的。",
       "一段只说一个意思，2-5 句，句子要短。一段里最多出现 3 个人名；谁说的不重要时就写「有人」。不要把一串人名和数字堆在一起。",
       "没有下文的闲聊、没人回答的零碎问题，直接略过，不要写「没有人回答」「没有给出链接」。只有读者会关心结果的大事，才用一句话说还没定。",
       "paragraphs 是完整的段落，不要写成列表。精彩的原话可以用「」直接引用，每节最多一两句，只能引用输入 quotes 里有的话。",

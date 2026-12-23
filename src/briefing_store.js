@@ -63,6 +63,9 @@ const ensureBriefingSchema = (db) => {
       db.prepare(`ALTER TABLE summary_chunks ADD COLUMN ${name} ${definition}`).run();
     }
   }
+  // Everything the counts of pieces need: without it each count reads past
+  // every piece's summary text, seconds of it on a year of chat.
+  db.prepare("CREATE INDEX IF NOT EXISTS idx_summary_chunks_counts ON summary_chunks(status, redo, detail, end_sent_at, group_id, message_count, summarized_at)").run();
   return db;
 };
 

@@ -12,7 +12,7 @@ const test = require("node:test");
 const messageStore = require("../src/message_store");
 const store = require("../src/briefing_store");
 const articleStore = require("../src/article_store");
-const { articleInput, chunksOf, coverageOf, writeArticle } = require("../src/article_engine");
+const { articleInput, chunksOf, coverageOf, daysOf, writeArticle } = require("../src/article_engine");
 const { createClient } = require("../src/llm_summarizer");
 
 const DAY1 = Date.parse("2026-12-18T00:00:00+08:00") / 1000;
@@ -74,6 +74,10 @@ test("only the chosen groups and days are used, in the order they happened", (t)
   fill(db);
   assert.deepEqual(chunksOf(db, CHOICE).map((chunk) => [chunk.ref, chunk.groupName, chunk.partial.topics[0].title]), [[1, "群1", "第一件事"], [2, "群2", "第二件事"]]);
   assert.deepEqual(coverageOf(db, CHOICE), { messages: 27, summarized: 20, queued: 0, missing: 7 });
+  // A choice of a thousand years only goes through the days there is something of.
+  const ages = { ...CHOICE, fromDay: "1971-01-01", toDay: "2999-12-31" };
+  assert.ok(daysOf(db, ages).length <= 5, `${daysOf(db, ages).length} days`);
+  assert.deepEqual(daysOf(db, { ...ages, groupIds: ["77"] }), []);
 });
 
 test("sections point back at the chat, and invented places and links are dropped", async (t) => {

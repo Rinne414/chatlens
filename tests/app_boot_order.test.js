@@ -84,6 +84,7 @@ const loadPageUpToApp = () => {
     vm.runInContext(fs.readFileSync(path.join(WEB, name), "utf8"), context, { filename: name });
   }
   return {
+    run: (code) => vm.runInContext(code, context),
     // Stands in for the later scripts running: their globals now exist.
     runLaterScripts: (globals) => Object.assign(sandbox, globals),
     finishParsing: () => {
@@ -113,6 +114,17 @@ test("boot waits for the later scripts when /api/state answers before they have 
   await settle();
 
   assert.deepEqual(calls, ["rail", "brief"]);
+});
+
+test("a page opened while the program is still starting is not taken away by the briefing", async () => {
+  const calls = [];
+  const page = loadPageUpToApp();
+  page.runLaterScripts({ startRail: () => calls.push("rail"), openBriefView: async () => calls.push("brief") });
+  page.run('app.view = "settings"');
+  page.finishParsing();
+  await settle();
+
+  assert.deepEqual(calls, ["rail"]);
 });
 
 test("boot still starts when every script has run before /api/state answers", async () => {

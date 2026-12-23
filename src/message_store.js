@@ -617,21 +617,27 @@ const getGroupSummaries = (db, { unreadFloor = 0 } = {}) => {
   `);
   const lastMessage = lastOf("");
   const lastText = lastOf("AND is_media = 0");
+  // Look-ups in the (group_id, sent_at, row_id) index: from one group id to the
+  // next, each group's two ends, and only its unread messages counted. Going
+  // through every stored message held the console for 15 s right after a start.
   return db
     .prepare(`
-      SELECT m.group_id AS groupId,
+      WITH RECURSIVE g(id) AS (
+        SELECT MIN(group_id) FROM messages
+        UNION ALL
+        SELECT (SELECT MIN(group_id) FROM messages WHERE group_id > g.id) FROM g WHERE g.id IS NOT NULL
+      )
+      SELECT g.id AS groupId,
              COALESCE(n.name, '') AS name,
-             COUNT(*) AS messageCount,
-             MIN(m.sent_at) AS firstUnix,
-             MAX(m.sent_at) AS lastUnix,
-             SUM(CASE WHEN m.sent_at > COALESCE(r.sent_at, @floor)
-                        OR (m.sent_at = COALESCE(r.sent_at, @floor) AND m.row_id > COALESCE(r.row_id, ''))
-                      THEN 1 ELSE 0 END) AS unreadCount,
-             (SELECT MAX(end_unix) FROM scan_ranges s WHERE s.group_id = m.group_id) AS coverageEnd
-      FROM messages m
-      LEFT JOIN group_names n ON n.group_id = m.group_id
-      LEFT JOIN read_marks r ON r.group_id = m.group_id
-      GROUP BY m.group_id
+             (SELECT MIN(sent_at) FROM messages WHERE group_id = g.id) AS firstUnix,
+             (SELECT MAX(sent_at) FROM messages WHERE group_id = g.id) AS lastUnix,
+             (SELECT COUNT(*) FROM messages WHERE group_id = g.id
+                AND (sent_at, row_id) > (COALESCE(r.sent_at, @floor), COALESCE(r.row_id, ''))) AS unreadCount,
+             (SELECT MAX(end_unix) FROM scan_ranges s WHERE s.group_id = g.id) AS coverageEnd
+      FROM g
+      LEFT JOIN group_names n ON n.group_id = g.id
+      LEFT JOIN read_marks r ON r.group_id = g.id
+      WHERE g.id IS NOT NULL
       ORDER BY lastUnix DESC
     `)
     .all({ floor: unreadFloor })

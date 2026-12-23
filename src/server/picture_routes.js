@@ -110,7 +110,7 @@ const handlePictureApi = async (request, response, url, { sendJson, sendError, r
   const route = `${request.method} ${url.pathname}`;
   switch (route) {
     case "GET /api/pictures/status":
-      sendJson(response, 200, picturePass.status());
+      sendJson(response, 200, await picturePass.status());
       return true;
     case "POST /api/pictures/settings":
       sendJson(response, 200, { settings: service.saveSettings(await readBody(request)) });

@@ -299,12 +299,12 @@ const usage = (db) =>
     FROM picture_files
   `).get();
 
+// One posting of each is enough (the same md5 is the same file). Joining all of
+// them took 12 s on a library of 600,000 and held up every page meanwhile.
 const keptBytes = (db) =>
   db.prepare(`
-    SELECT COALESCE(SUM(size), 0) AS bytes FROM (
-      SELECT MAX(p.size) AS size FROM picture_files f JOIN pictures p ON p.md5 = f.md5
-      WHERE f.kept = 1 GROUP BY f.md5
-    )
+    SELECT COALESCE(SUM((SELECT p.size FROM pictures p WHERE p.md5 = f.md5 LIMIT 1)), 0) AS bytes
+    FROM picture_files f WHERE f.kept = 1
   `).get().bytes;
 
 // Originals kept before the reason was recorded: a group that keeps every

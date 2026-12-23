@@ -982,9 +982,10 @@ const renderReviewView = () => {
   const main = reviewMainContent(showResults, report);
   const selected = report === null ? null : digestKey(report.kind, report.period);
   // While the reports sit in the main column the side holds only the calendar.
+  const calendar = reviewCalendar();
   const side = idle
-    ? [reviewCalendar(), reviewArticleEntry()]
-    : [reviewCalendar(), reviewArticleEntry(), digestReportList("week", reviewPickReport, selected), digestReportList("month", reviewPickReport, selected)];
+    ? [calendar, calendar === null ? null : reviewArticleEntry()]
+    : [calendar, reviewArticleEntry(), digestReportList("week", reviewPickReport, selected), digestReportList("month", reviewPickReport, selected)];
   const hasSide = side.some((part) => part !== null);
   setChildren(root, el("div", { class: `review-page ${hasSide ? "" : "no-side"}` },
     reviewSearchBar(),

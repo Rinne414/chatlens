@@ -10,9 +10,9 @@ const path = require("node:path");
 const { spawn } = require("node:child_process");
 const state = require("./toolkit_state");
 const background = require("./background");
+const readWorker = require("./read_worker");
 const { notesSettings, restoreDeleted, LANGUAGES } = require("../vault_sync");
 const { readNotesStatus } = require("../vault_ai");
-const { coverageOf } = require("../vault_data");
 const { detectVaults } = require("../vault_detect");
 const { folderRoot } = require("../vault_files");
 const { ensureBriefingSchema, redoStats } = require("../briefing_store");
@@ -24,8 +24,7 @@ const { formatHkt } = require("../unviewed_range");
 
 const ERROR_TAIL_CHARS = 400;
 const DAY_SECONDS = 86400;
-// Counting every stored message takes ~0.2 s on this thread; the card polls
-// every 2 s while a sync runs.
+// Counting every stored message; the card polls every 2 s while a sync runs.
 const COVERAGE_CACHE_MS = 60 * 1000;
 // Writing thousands of notes takes seconds, but 立即同步 first lets the AI put
 // new things into topics: the very first time ~20 calls, four at a time, a
@@ -37,9 +36,9 @@ let running = null;
 let lastRun = null;
 let coverageCache = null;
 
-const cachedCoverage = (db) => {
+const cachedCoverage = async () => {
   if (coverageCache === null || Date.now() - coverageCache.at > COVERAGE_CACHE_MS) {
-    coverageCache = { at: Date.now(), value: coverageOf(db) };
+    coverageCache = { at: Date.now(), value: await readWorker.call("notesCoverage") };
   }
   return coverageCache.value;
 };
@@ -47,16 +46,17 @@ const cachedCoverage = (db) => {
 // Topics with 群里的共识 (rows from before topics were per thing).
 const consensusCount = (db) => ensureConsensusSchema(db).prepare("SELECT COUNT(*) AS n FROM kb_consensus WHERE anchor LIKE 'topic:%'").get().n;
 
-const getNotes = () => {
+const getNotes = async () => {
   const config = state.loadConfig();
   const db = ensureBriefingSchema(state.getStore());
+  const coverage = await cachedCoverage();
   return {
     settings: notesSettings(config),
     vaults: detectVaults(),
     status: readNotesStatus(storeDir),
     running: running !== null,
     lastRun,
-    coverage: cachedCoverage(db),
+    coverage,
     queuedChunks: redoStats(db).queued + db.prepare("SELECT COUNT(*) AS n FROM summary_chunks WHERE status = 'pending' AND redo = 0").get().n,
     consensusCount: consensusCount(db),
     aiReady: isLlmConfigured(config),
@@ -204,7 +204,7 @@ const queueBackfill = () => {
 
 const handle = async (request, response, url, { sendJson, readBody }) => {
   if (request.method === "GET" && url.pathname === "/api/notes") {
-    sendJson(response, 200, getNotes());
+    sendJson(response, 200, await getNotes());
     return true;
   }
   if (request.method === "POST" && url.pathname === "/api/notes/settings") {

@@ -1109,7 +1109,7 @@ const handleApi = async (request, response, url, { remote = false } = {}) => {
     }
 
     if (request.method === "GET" && url.pathname === "/api/article/plan") {
-      sendJson(response, 200, articleOps.plan({ groupIds: url.searchParams.get("groupIds"), fromDay: url.searchParams.get("from"), toDay: url.searchParams.get("to") }));
+      sendJson(response, 200, await readWorker.call("articlePlan", { groupIds: url.searchParams.get("groupIds"), fromDay: url.searchParams.get("from"), toDay: url.searchParams.get("to") }));
       return;
     }
 
@@ -1121,7 +1121,7 @@ const handleApi = async (request, response, url, { remote = false } = {}) => {
     if (request.method === "POST" && url.pathname.startsWith("/api/article")) {
       const actions = { "/api/article": articleOps.start, "/api/article/fill": articleOps.fill, "/api/article/delete": articleOps.remove, "/api/article/restore": articleOps.restore };
       if (Object.hasOwn(actions, url.pathname)) {
-        sendJson(response, 200, actions[url.pathname](await readBody(request)));
+        sendJson(response, 200, await actions[url.pathname](await readBody(request)));
         return;
       }
     }

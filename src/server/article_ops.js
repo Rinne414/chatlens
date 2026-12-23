@@ -3,6 +3,8 @@
 // 写成文章 for the page: what a choice of groups and days covers, start the
 // job (src/article_run.js), browse, delete and bring back articles.
 
+const path = require("node:path");
+const Database = require("better-sqlite3-multiple-ciphers");
 const state = require("./toolkit_state");
 const aiJobs = require("./ai_jobs");
 const background = require("./background");
@@ -12,7 +14,7 @@ const { coverageOf, daysOf } = require("../article_engine");
 const { ensureBriefingSchema } = require("../briefing_store");
 const { isValidPeriod } = require("../digest_periods");
 const { isLlmConfigured } = require("../llm_route");
-const { picturesOnly } = require("../group_levels");
+const { readGroups } = require("../group_levels");
 
 const MAX_FOCUS = 200;
 
@@ -39,19 +41,38 @@ const needLlm = () => {
   }
 };
 
-const plan = (query) => coverageOf(store(), checkedChoice(query));
+// Counting a month of every group takes seconds: asked through the read worker.
+const planReadOnly = (query) => {
+  const choice = checkedChoice(query);
+  const db = new Database(path.join(state.toolRoot, "store", "messages.db"), { readonly: true, fileMustExist: true });
+  try {
+    return coverageOf(db, choice);
+  } finally {
+    db.close();
+  }
+};
+
+// Lets the pages that are waiting be answered between two days.
+const breathe = () => new Promise((resolve) => {
+  setImmediate(resolve);
+});
 
 // 「先把没总结的补上」: queues the unsummarized messages as briefing pieces and
 // starts a refresh, which summarizes them.
-const fill = (body) => {
+const fill = async (body) => {
   const choice = checkedChoice(body);
   needLlm();
-  const noAi = picturesOnly(state.loadConfig().watchlist);
-  if (choice.groupIds.every((groupId) => noAi.includes(groupId))) {
+  const read = readGroups(state.loadConfig().watchlist);
+  const groupIds = choice.groupIds.filter((groupId) => read.includes(groupId));
+  if (groupIds.length === 0) {
     throw new Error("选的群是「只收图」，不会用 AI 总结。想总结它，先在「关注群」改成「只看大事」或「细读」。");
   }
   const db = store();
-  const messages = daysOf(choice).reduce((total, day) => total + review.backfillDay(db, { day, now: nowUnix(), groupIds: choice.groupIds.filter((groupId) => !noAi.includes(groupId)) }).messages, 0);
+  let messages = 0;
+  for (const day of daysOf(db, { ...choice, groupIds })) {
+    messages += review.backfillDay(db, { day, now: nowUnix(), groupIds }).messages;
+    await breathe();
+  }
   const tick = messages > 0 ? background.runNow({ force: false }) : { started: false };
   return { messages, started: tick.started };
 };
@@ -81,4 +102,4 @@ const item = ({ id }) => {
 const remove = ({ id }) => ({ deleted: articleStore.setDeleted(store(), id, nowUnix()) });
 const restore = ({ id }) => ({ restored: articleStore.setDeleted(store(), id, null) });
 
-module.exports = { plan, fill, start, status, item, remove, restore };
+module.exports = { planReadOnly, fill, start, status, item, remove, restore };

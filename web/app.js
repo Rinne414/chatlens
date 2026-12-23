@@ -2711,6 +2711,10 @@ const boot = async () => {
     });
     return;
   }
+  // Another page was opened while this one was still starting: stay there.
+  if (app.view !== "brief") {
+    return;
+  }
   // The briefing was prepared in the background: open straight onto it.
   await openBriefView();
 };

@@ -34,7 +34,7 @@ const loadConfig = () => {
   return config;
 };
 
-// getGroupSummaries reads every stored message (~0.4 s on 422k rows) and
+// getGroupSummaries looks at every group (~0.2 s on 1.8M messages) and
 // /api/state alone needed it twice; it is reused until a message arrives or a
 // read mark moves (row deletions are rare: repairs, never routine pruning).
 const summariesCache = new Map();

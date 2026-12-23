@@ -23,6 +23,9 @@ const HANDLERS = {
   personExtras: ["./group_ops", "getPersonExtrasReadOnly"],
   reviewLibrary: ["./review_library_ops", "searchLibraryReadOnly"],
   gallery: ["./gallery_ops", "runHeavyGalleryQuery"],
+  articlePlan: ["./article_ops", "planReadOnly"],
+  pictureTotals: ["./settings_counts", "pictureTotals"],
+  notesCoverage: ["./settings_counts", "notesCoverage"],
 };
 
 if (!isMainThread && parentPort !== null) {

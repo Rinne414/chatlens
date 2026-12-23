@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const state = require("./toolkit_state");
 const service = require("./picture_service");
 const jobs = require("./picture_jobs");
+const readWorker = require("./read_worker");
 const store = require("../picture_store");
 const pictureAi = require("../picture_ai");
 
@@ -159,15 +160,16 @@ const stop = () => {
 // Once per start: originals kept before the reason was recorded get one.
 const labelEarlyKept = () => store.labelEarlyKept(db(), service.settings().keepAllGroups);
 
-const status = () => {
+const status = async () => {
   const current = service.settings();
-  const usage = store.usage(db());
+  db();
+  const { usage, pending } = await readWorker.call("pictureTotals", service.unix());
   return {
     settings: current,
     budgets: [...service.BUDGETS_GB],
     rkey: service.rkeyStatus(),
-    usage: { ...usage, keptBytes: store.keptBytes(db()), budgetBytes: current.budgetGB * service.GB },
-    pending: store.pendingCounts(db(), service.unix()),
+    usage: { ...usage, budgetBytes: current.budgetGB * service.GB },
+    pending,
     trafficToday: service.trafficToday(),
     // "no-rkey" is only news while there is still no key.
     pass: {
