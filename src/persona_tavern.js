@@ -21,9 +21,8 @@ const sceneExample = (scene) => [
 // A real person's card goes to another program: what would find them stays out.
 const FINDS_THEM = /github|账号|帳號|QQ ?[号號]|微信|手机号|手機號|电话|電話|住在|住址/iu;
 const forPlay = (words) => (withoutAdult(words).match(/[^，。；\n]*[，。；\n]?/gu) ?? []).filter((clause) => !FINDS_THEM.test(clause)).join("").trim();
-// Nothing is said about a person whose own name is adult, and a line that
-// loses its beginning goes altogether: the rest of it makes no sense alone.
-const named = (label, words) => (isAdultTalk(label, String(words).split(/[，。；]/u)[0]) || forPlay(words) === "" ? null : `${label}：${forPlay(words)}`);
+// Nothing is said about a person whose own name is adult.
+const named = (label, words) => (isAdultTalk(label) || forPlay(words) === "" ? null : `${label}：${forPlay(words)}`);
 
 // The card's own words about them, the counted habits and how they react:
 // compared on held-out talks, this read more like the person than a short

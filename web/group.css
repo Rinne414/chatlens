@@ -1,6 +1,7 @@
 /* ---------- 群: one group in depth (group.js) ---------- */
 
 .gp-page { display: grid; gap: 16px; transition: opacity var(--dur); }
+.gp-page > .btn { justify-self: start; align-self: flex-start; }
 .gp-page.is-loading { opacity: .6; }
 .gp-page .card { margin-bottom: 0; }
 

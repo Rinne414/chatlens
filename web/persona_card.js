@@ -88,7 +88,7 @@ const savePersonaFile = async (person, format) => {
     const url = URL.createObjectURL(await response.blob());
     el("a", { href: url, download: `${person.name}.${format}` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    notify("已存到浏览器的下载文件夹。在酒馆的角色列表里点「导入角色」选它。");
+    notify("已存到浏览器的下载文件夹，在酒馆的角色列表里点「导入角色」选它。性方面的内容和能找到 TA 本人的信息没有写进去。");
   } catch (error) {
     notifyError(error);
   }
@@ -173,6 +173,8 @@ const personaTest = (test) => {
 
 const personaCardBody = (card, person) => {
   const real = card.card;
+  // The phrases have their own line below.
+  const counted = (card.rules ?? []).filter((rule) => !rule.startsWith("常说的话："));
   return [
     el("p", { class: "persona-one" }, real.oneLine),
     el("p", { class: "persona-portrait" }, real.portrait),
@@ -180,7 +182,7 @@ const personaCardBody = (card, person) => {
       el("span", { class: "gp-label" }, "说话方式"),
       el("p", {}, el("strong", {}, "语气　"), real.voice.tone),
       el("p", {}, el("strong", {}, "句子　"), real.voice.sentences),
-      (card.rules ?? []).length === 0 ? null : el("p", {}, el("strong", {}, "数出来的　"), card.rules.join("")),
+      counted.length === 0 ? null : el("p", {}, el("strong", {}, "数出来的　"), counted.join("")),
       real.voice.catchphrases.length === 0 ? null : el("p", {}, el("strong", {}, "常用的词句　"),
         real.voice.catchphrases.map((phrase) => el("span", { class: "tag plain" }, phrase)))),
     PERSONA_KINDS.map(([kind, title, render]) => (real[kind].length === 0 ? null : el("div", { class: "persona-kind" },
