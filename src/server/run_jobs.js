@@ -10,6 +10,7 @@ const { loadState: loadCoverageRepairState } = require("../coverage_repair");
 const { loadConfig, getStoreOverview, advanceLocalReadMarks, toolRoot } = require("./toolkit_state");
 const { resolveSummaryRange } = require("../unviewed_range");
 const { isLlmConfigured } = require("../llm_route");
+const { readGroups } = require("../group_levels");
 const { describeJobFailure } = require("./job_failure");
 const platform = require("../platform");
 
@@ -536,10 +537,8 @@ const buildRangeArgs = (range) => {
   throw new Error(`未知的时间范围类型: ${range?.type}`);
 };
 
-const watchlistGroupIds = () =>
-  (loadConfig().watchlist ?? [])
-    .map((item) => (typeof item === "string" ? item.trim() : String(item?.groupId ?? "").trim()))
-    .filter((groupId) => /^\d+$/u.test(groupId));
+// The followed groups that are summarized: not the 只收图 ones.
+const watchlistGroupIds = () => readGroups(loadConfig().watchlist).filter((groupId) => /^\d+$/u.test(groupId));
 
 const startSummaryJob = ({ mode, groupIds, range }) => {
   let targetArgs;

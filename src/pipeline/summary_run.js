@@ -16,6 +16,7 @@ const messageStore = require("../message_store");
 const { writeLlmError, writeLlmUnused, clearLlmUnused } = require("../llm_status");
 const { readSecretSync } = require("../secrets");
 const { isLlmConfigured } = require("../llm_route");
+const { readGroups } = require("../group_levels");
 const common = require("./common");
 
 const SINCE_RECORD_OVERLAP_SECONDS = 600;
@@ -46,9 +47,11 @@ const flag = (values, on, off) => (values[on] === true ? true : values[off] === 
 
 const selectGroups = (values, config) => {
   if (values.watchlist === true) {
-    const ids = common.watchlistGroupIds(config);
+    const ids = common.normalizeGroupIds(readGroups(config.watchlist));
     if (ids.length === 0) {
-      throw new Error("关注群列表为空。请先在控制台「设置 → 关注群」添加。");
+      throw new Error(common.watchlistGroupIds(config).length === 0
+        ? "关注群列表为空。请先在控制台「设置 → 关注群」添加。"
+        : "关注的群都是「只收图」，不会用 AI 总结。想总结某个群，用「指定群号」，或在「关注群」里改它。");
     }
     return ids;
   }

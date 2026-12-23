@@ -42,7 +42,7 @@ const agentCardBody = ({ claude, codex, json, rawMessages }) => [
     agentCopyButton("复制 Claude Code 命令", claude, "已复制。贴到终端里运行一次就好。"),
     agentCopyButton("复制 Codex 命令", codex, "已复制。贴到终端里运行一次就好。"),
     agentCopyButton("复制 MCP 配置（其他助手）", json, "已复制。贴到那个助手的 MCP 设置里。")),
-  backgroundToggle("也给它看群友的原话", "平时只给总结。原话里难免有让 AI 拒绝回答的内容。", rawMessages, saveAgentRaw),
+  backgroundToggle("也给它看群友的原话", "平时只给总结和写好的文章。原话里难免有让 AI 拒绝回答的内容。", rawMessages, saveAgentRaw),
 ];
 
 const renderAgentCard = () => el("div", { class: "card", id: "agent-card" },

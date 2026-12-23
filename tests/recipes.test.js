@@ -116,6 +116,16 @@ test("only groups an AI may read are sent, and a message is asked about once", a
   assert.equal(prompts.length, 1);
 });
 
+test("a group that is read later still has its old messages looked at", async (t) => {
+  const db = openDb(t);
+  talk(db, "1", START, [["2", "4070 炼 anima 3.7s一步"]]);
+  talk(db, "2", START, [["3", "3060 炼 anima 10s一步"]]);
+  const { client } = await startMock(t, [{ reports: [] }]);
+  await collectRecipes(db, client, { groupIds: ["1"], now: START + 90 * 86400 });
+  assert.equal(pendingTalks(db, ["1", "2"]).length, 1);
+  assert.equal(pendingTalks(db, ["2"])[0].groupId, "2");
+});
+
 test("an answer that cannot be read is asked again, three times at most", async (t) => {
   const db = openDb(t);
   talk(db, "1", START, [["2", "4070 炼 anima 3.7s一步"]]);

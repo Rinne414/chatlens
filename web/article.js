@@ -6,6 +6,10 @@
    opens it with that group and its range already chosen. */
 
 const ARTICLE_POLL_MS = 2500;
+// Counting what is summarized goes through every message of the choice, so it
+// is asked less often, and no more once nothing has moved for ten minutes.
+const ARTICLE_FILL_POLL_MS = 10000;
+const ARTICLE_FILL_QUIET_POLLS = 60;
 const ARTICLE_ORIGIN = { view: "article", label: "文章" };
 const ARTICLE_RANGES = [["今天", 1, 0], ["昨天", 1, 1], ["最近 3 天", 3, 0], ["最近 7 天", 7, 0], ["最近 30 天", 30, 0]];
 
@@ -20,6 +24,7 @@ const articleState = {
   plan: null,
   planKey: "",
   filling: false,
+  quietPolls: 0,
   list: [],
   hasMore: false,
   job: null,
@@ -80,7 +85,8 @@ const loadArticlePlan = async () => {
 };
 
 const articlePoll = () => {
-  if (articleState.pollTimer !== null || (!articleRunning() && !articleState.filling)) {
+  const isFilling = articleState.filling && app.view === "article";
+  if (articleState.pollTimer !== null || (!articleRunning() && !isFilling)) {
     return;
   }
   articleState.pollTimer = setTimeout(async () => {
@@ -93,9 +99,12 @@ const articlePoll = () => {
       } else if (wasRunning && articleState.job?.status === "failed") {
         articleState.error = articleState.job.error;
       }
-      if (articleState.filling) {
+      if (articleState.filling && !articleRunning()) {
+        const before = articleState.plan?.queued;
         await loadArticlePlan();
-        articleState.filling = Number(articleState.plan?.queued) > 0;
+        const queued = Number(articleState.plan?.queued) || 0;
+        articleState.quietPolls = queued === before ? articleState.quietPolls + 1 : 0;
+        articleState.filling = queued > 0 && articleState.quietPolls < ARTICLE_FILL_QUIET_POLLS;
         articleShow();
       }
     } catch (error) {
@@ -105,7 +114,7 @@ const articlePoll = () => {
       articleShow();
     }
     articlePoll();
-  }, ARTICLE_POLL_MS);
+  }, articleRunning() ? ARTICLE_POLL_MS : ARTICLE_FILL_POLL_MS);
 };
 
 /* ---------- actions ---------- */
@@ -161,6 +170,7 @@ const fillArticle = async () => {
   try {
     await articlePost("/fill", articleChoice());
     articleState.filling = true;
+    articleState.quietPolls = 0;
     await loadArticlePlan();
   } catch (error) {
     articleState.error = error.message;
@@ -268,8 +278,9 @@ const articlePlanLine = () => {
     return el("p", { class: "article-plan" }, "这几天这些群没有收到消息。");
   }
   return el("div", { class: "article-plan row" },
-    el("span", {}, `${briefNumber(plan.messages)} 条消息${plan.missing + plan.queued === 0 ? "" : `，总结过 ${briefNumber(plan.summarized)} 条`}`),
-    plan.queued > 0 ? el("span", { class: "kb-meta" }, `${briefNumber(plan.queued)} 条正在总结`) : null,
+    el("span", {}, `${briefNumber(plan.messages)} 条消息${plan.missing + plan.queued + plan.unread === 0 ? "" : `，总结过 ${briefNumber(plan.summarized)} 条`}`),
+    plan.queued > 0 ? el("span", { class: "kb-meta" }, `${briefNumber(plan.queued)} 条在排队总结`) : null,
+    plan.unread > 0 ? el("span", { class: "kb-meta" }, `${briefNumber(plan.unread)} 条在「只收图」的群里，不总结`) : null,
     plan.missing > 0 ? el("button", { class: "btn small", type: "button", onclick: fillArticle }, `先把没总结的 ${briefNumber(plan.missing)} 条补上`) : null);
 };
 

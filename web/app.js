@@ -1989,10 +1989,11 @@ const renderRunView = () => {
       },
     }, label);
 
+  const readList = watchlist.filter((entry) => entry.level !== "pictures");
   const targetRow = app.runMode === "watchlist"
     ? el("div", { class: "row", style: "margin-bottom:14px" },
         watchlist.length > 0
-          ? watchlist.map((entry) => el("span", { class: "tag" }, entry.name || entry.groupId))
+          ? readList.map((entry) => el("span", { class: "tag" }, entry.name || entry.groupId))
           : el("span", { class: "tag plain" }, "还没有关注群，先到「关注群」页添加"))
     : el("div", { class: "row", style: "margin-bottom:14px" },
         renderGroupPicker());
@@ -2023,7 +2024,7 @@ const renderRunView = () => {
       "「摘要我还没看过的」从你在「消息」页看到的位置算起，不看 QQ 红点；没在这里看过的群用最近 N 小时。想从 QQ 里看到的地方开始，用「从 QQ 粘贴」。"),
     unreadHintNote(),
     el("div", { class: "row", style: "margin-bottom:14px" },
-      modeChip("watchlist", `关注群 (${watchlist.length})`),
+      modeChip("watchlist", `关注群 (${readList.length})`),
       modeChip("groups", "指定群号")),
     targetRow,
     presetChips,

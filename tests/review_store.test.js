@@ -119,7 +119,7 @@ test("calendar reports volume per day and which days have AI summaries", () => {
 test("dayReview assembles a day from cached summaries without calling AI", () => {
   const db = seed();
   const day = review.dayReview(db, { day: "2026-09-22", now: NOW });
-  assert.deepEqual(day.totals, { groups: 2, textMessages: 35, mediaMessages: 0, summarized: 10, queued: 0, uncovered: 25, backfillable: 25 });
+  assert.deepEqual(day.totals, { groups: 2, textMessages: 35, mediaMessages: 0, readable: 35, summarized: 10, queued: 0, uncovered: 25, backfillable: 25 });
   const drawing = day.groups.find((group) => group.groupId === "1001");
   assert.equal(drawing.name, "画图群");
   assert.equal(drawing.sections.length, 1);
@@ -127,6 +127,31 @@ test("dayReview assembles a day from cached summaries without calling AI", () =>
   // Items stamped with another day are left out of this day's view.
   assert.deepEqual(day.highlights.newThings.map((item) => [item.name, item.groupName]), [["Qwen Image", "画图群"]]);
   assert.equal(day.highlights.qa.length, 1);
+  db.close();
+});
+
+test("a 只收图 group has nothing waiting to be summarized", () => {
+  const db = seed();
+  const options = { day: "2026-09-22", now: NOW, noAiGroups: ["1001"] };
+  const day = review.dayReview(db, options);
+  assert.deepEqual([day.totals.readable, day.totals.summarized, day.totals.uncovered, day.totals.backfillable], [15, 10, 5, 5]);
+  assert.deepEqual(review.planBackfill(db, options).map((plan) => plan.groupId), ["2002"]);
+  assert.deepEqual(review.backfillDay(db, options), { chunks: 1, messages: 5 });
+  db.close();
+});
+
+test("pieces every attempt failed on are missing, not queued, and can be tried again", () => {
+  const db = seed();
+  const choice = { day: "2026-09-22", groupIds: ["2002"] };
+  review.backfillDay(db, { ...choice, now: NOW });
+  const { chunkId } = db.prepare("SELECT chunk_id AS chunkId FROM summary_chunks WHERE group_id = '2002'").get();
+  assert.deepEqual(review.summaryCounts(db, choice), { messages: 5, summarized: 0, queued: 5, missing: 0 });
+  for (let attempt = 0; attempt < briefingStore.MAX_CHUNK_ATTEMPTS; attempt += 1) {
+    briefingStore.saveChunkResult(db, chunkId, { error: "bad answer" });
+  }
+  assert.deepEqual(review.summaryCounts(db, choice), { messages: 5, summarized: 0, queued: 0, missing: 5 });
+  assert.equal(review.retryGivenUp(db, choice), 1);
+  assert.deepEqual(review.summaryCounts(db, choice), { messages: 5, summarized: 0, queued: 5, missing: 0 });
   db.close();
 });
 

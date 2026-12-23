@@ -200,6 +200,29 @@ const listReports = (context) => {
   };
 };
 
+// A finished report without what is about adult things: such a line, or an entry
+// with such a line of its own, goes. -> { report, left } (left: how many went)
+const cleanReport = (report) => {
+  let left = 0;
+  const clean = (value) => {
+    if (Array.isArray(value)) {
+      return value.filter((item) => {
+        const own = typeof item === "string" ? [item] : Object.values(item ?? {});
+        const adult = isAdult(...own);
+        left += adult ? 1 : 0;
+        return !adult;
+      }).map(clean);
+    }
+    return value !== null && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, clean(item)])) : value;
+  };
+  const whole = Object.fromEntries(Object.entries(clean(report)).map(([key, value]) => {
+    const adult = typeof value === "string" && isAdult(value);
+    left += adult ? 1 : 0;
+    return [key, adult ? "" : value];
+  }));
+  return { report: whole, left };
+};
+
 const readReport = (context, args) => {
   const [kind, key] = String(args.id ?? "").split(/:(.*)/su);
   const { digests, articles } = reportsOf(context);
@@ -208,11 +231,13 @@ const readReport = (context, args) => {
   if (report === null) {
     throw new Error(`There is no report "${args.id}". Call list_reports for the ids.`);
   }
-  if (kind !== "article") {
-    return report;
-  }
   const { title, lead, sections, links } = report;
-  return { title, lead, sections: sections.map(({ heading, paragraphs }) => ({ heading, paragraphs })), links };
+  const whole = kind !== "article" ? report : { title, lead, sections: sections.map(({ heading, paragraphs }) => ({ heading, paragraphs })), links };
+  if (args.include_adult === true) {
+    return whole;
+  }
+  const { report: cleaned, left } = cleanReport(whole);
+  return left > 0 ? { ...cleaned, left_out_adult: left } : cleaned;
 };
 
 const readMessages = (context, args) => {
@@ -273,7 +298,7 @@ const TOOLS = [
   {
     name: "read_report",
     description: "One report or article in full.",
-    properties: { id: text("An id from list_reports, such as week:2026-12-14 or article:3.") },
+    properties: { id: text("An id from list_reports, such as week:2026-12-14 or article:3."), ...INCLUDE_ADULT },
     required: ["id"],
     run: readReport,
   },

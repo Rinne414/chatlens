@@ -154,7 +154,8 @@ const chunksOverlapping = (db, groupId, { start, end }) =>
   db.prepare(`
     SELECT chunk_id AS chunkId, start_sent_at AS startSentAt, end_sent_at AS endSentAt,
            first_row_id AS firstRowId, last_row_id AS lastRowId, message_count AS messageCount,
-           status, partial_json AS partialJson
+           CASE WHEN status = 'failed' AND attempts >= ${briefingStore.MAX_CHUNK_ATTEMPTS} THEN 'given-up' ELSE status END AS status,
+           partial_json AS partialJson
     FROM summary_chunks
     WHERE group_id = ? AND end_sent_at >= ? AND start_sent_at < ?
     ORDER BY start_sent_at ASC, chunk_id ASC
@@ -189,13 +190,14 @@ const groupActivity = (db, { start, end }) =>
     ORDER BY COUNT(*) DESC
   `).all(start, end);
 
-const reviewGroup = (db, activity, bounds, now) => {
+// noAi: the group is 只收图, so nothing of it waits for a summary.
+const reviewGroup = (db, activity, bounds, now, noAi) => {
   const messages = dayTextMessages(db, activity.groupId, bounds);
   const chunks = chunksOverlapping(db, activity.groupId, bounds);
   const tags = tagCoverage(messages, chunks);
   const cutoff = liveCutoff(db, activity.groupId, now);
   const count = (status) => tags.filter((tag) => tag === status).length;
-  const backfillable = messages.filter((message, index) => tags[index] === null && message.sentAt < cutoff).length;
+  const backfillable = noAi ? 0 : messages.filter((message, index) => tags[index] === null && message.sentAt < cutoff).length;
   const withinDay = inDay(bounds);
 
   const sections = [];
@@ -235,8 +237,9 @@ const reviewGroup = (db, activity, bounds, now) => {
     firstSentAt: activity.firstSentAt,
     lastSentAt: activity.lastSentAt,
     summarized: count("done"),
-    queued: count("pending") + count("failed"),
-    uncovered: count(null),
+    noAi,
+    queued: count("pending") + count("failed") + count("given-up"),
+    uncovered: noAi ? 0 : count(null),
     backfillable,
     sections,
     topics,
@@ -249,10 +252,11 @@ const reviewGroup = (db, activity, bounds, now) => {
 const withGroupName = (group) => (item) => ({ ...item, groupId: group.groupId, groupName: group.name });
 
 
-const dayReview = (db, { day, now }) => {
+// noAiGroups: the 只收图 groups.
+const dayReview = (db, { day, now, noAiGroups = [] }) => {
   briefingStore.ensureBriefingSchema(db);
   const bounds = dayBounds(day);
-  const groups = groupActivity(db, bounds).map((activity) => reviewGroup(db, activity, bounds, now));
+  const groups = groupActivity(db, bounds).map((activity) => reviewGroup(db, activity, bounds, now, noAiGroups.includes(activity.groupId)));
   const sum = (key) => groups.reduce((total, group) => total + group[key], 0);
   return {
     day,
@@ -261,6 +265,8 @@ const dayReview = (db, { day, now }) => {
     totals: {
       groups: groups.length,
       textMessages: sum("textMessages"),
+      // What an AI may read of them, or has read.
+      readable: groups.reduce((total, group) => total + (group.noAi ? group.summarized : group.textMessages), 0),
       mediaMessages: sum("mediaMessages"),
       summarized: sum("summarized"),
       queued: sum("queued"),
@@ -279,7 +285,7 @@ const dayReview = (db, { day, now }) => {
 /* ---------- 补齐: turn a day's uncovered messages into chunks ---------- */
 
 // Text messages of some groups on one day: how many a finished summary holds,
-// how many wait in the queue, how many nothing holds yet.
+// how many wait in the queue, how many nothing holds yet or was given up on.
 const summaryCounts = (db, { day, groupIds }) => {
   const bounds = dayBounds(day);
   const tags = groupIds.flatMap((groupId) => tagCoverage(dayTextMessages(db, groupId, bounds), chunksOverlapping(db, groupId, bounds)));
@@ -288,9 +294,15 @@ const summaryCounts = (db, { day, groupIds }) => {
   return { messages: tags.length, summarized, queued, missing: tags.length - summarized - queued };
 };
 
-const planBackfill = (db, { day, now, groupIds = null, maxMessages }) => {
+// Pieces of these groups on this day that every attempt failed on are tried again.
+const retryGivenUp = (db, { day, groupIds }) => {
   const bounds = dayBounds(day);
-  const activity = groupActivity(db, bounds).filter((row) => groupIds === null || groupIds.includes(row.groupId));
+  return briefingStore.requeueChunks(db, groupIds.flatMap((groupId) => chunksOverlapping(db, groupId, bounds)).filter((chunk) => chunk.status === "given-up").map((chunk) => chunk.chunkId));
+};
+
+const planBackfill = (db, { day, now, groupIds = null, noAiGroups = [], maxMessages }) => {
+  const bounds = dayBounds(day);
+  const activity = groupActivity(db, bounds).filter((row) => (groupIds === null || groupIds.includes(row.groupId)) && !noAiGroups.includes(row.groupId));
   const plans = [];
   for (const row of activity) {
     const cutoff = liveCutoff(db, row.groupId, now);
@@ -315,9 +327,9 @@ const planBackfill = (db, { day, now, groupIds = null, maxMessages }) => {
 
 // asDetailedJob: part of a detailed-level job (only the detailed provider
 // summarizes it, at its chunk size) rather than an ordinary 补齐.
-const backfillDay = (db, { day, now, asDetailedJob = false, maxMessages, groupIds = null }) => {
+const backfillDay = (db, { day, now, asDetailedJob = false, maxMessages, groupIds = null, noAiGroups = [] }) => {
   briefingStore.ensureBriefingSchema(db);
-  const plans = planBackfill(db, { day, now, maxMessages, groupIds });
+  const plans = planBackfill(db, { day, now, maxMessages, groupIds, noAiGroups });
   db.transaction(() => {
     for (const plan of plans) {
       briefingStore.insertChunk(db, { ...plan, createdAt: now, redo: asDetailedJob ? 1 : 0 });
@@ -495,6 +507,7 @@ module.exports = {
   planBackfill,
   summaryCounts,
   backfillDay,
+  retryGivenUp,
   searchTerms,
   search,
   LIBRARY_PAGE,

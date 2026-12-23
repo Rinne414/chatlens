@@ -737,7 +737,7 @@ const reviewBackfillAction = (data) => {
 
 const reviewCoverage = (data) => {
   const { totals } = data;
-  const share = (count) => `${((count / totals.textMessages) * 100).toFixed(1)}%`;
+  const share = (count) => `${((count / Math.max(1, totals.readable)) * 100).toFixed(1)}%`;
   return el("div", { class: "review-coverage" },
     el("div", {
       class: "review-coverage-bar",
@@ -747,7 +747,7 @@ const reviewCoverage = (data) => {
     el("span", { class: "done", style: `width:${share(totals.summarized)}` }),
     el("span", { class: "queued", style: `width:${share(totals.queued)}` })),
     el("p", { class: "review-coverage-text" },
-      `AI 已整理 ${briefNumber(totals.summarized)} / ${briefNumber(totals.textMessages)} 条文字消息`,
+      `AI 已整理 ${briefNumber(totals.summarized)} / ${briefNumber(totals.readable)} 条文字消息`,
       totals.queued > 0 ? `，${briefNumber(totals.queued)} 条正在排队` : ""),
     reviewBackfillAction(data));
 };
@@ -830,7 +830,7 @@ const reviewEntry = (group, entry) =>
 
 const reviewGroupStatus = (group, hasEntries) => {
   if (!hasEntries) {
-    return el("p", { class: "review-group-empty" }, group.queued > 0 ? "正在排队总结…" : group.textMessages === 0 ? "这天只有图片和表情。" : "这天的消息还没有 AI 整理。");
+    return el("p", { class: "review-group-empty" }, group.queued > 0 ? "正在排队总结…" : group.textMessages === 0 ? "这天只有图片和表情。" : group.noAi ? "这个群设为只收图，不用 AI 总结。" : "这天的消息还没有 AI 整理。");
   }
   return group.uncovered > 0 ? el("p", { class: "brief-meta" }, `另有 ${briefNumber(group.uncovered)} 条还没整理`) : null;
 };

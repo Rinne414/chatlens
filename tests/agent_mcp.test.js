@@ -83,6 +83,14 @@ test("a report that also covers a group nobody may read is counted, not shown", 
   assert.throws(() => callTool(context, "read_report", { id: "week:2026-12-14" }), /There is no report/u);
 });
 
+test("what a report says about adult things is counted and left out, unless asked for", (t) => {
+  const context = withContext(t);
+  context.db.prepare("INSERT INTO period_digests (kind, period, start_unix, end_unix, input_key, detail, model, summary_json, generated_at, complete) VALUES ('day', '2026-12-18', 1, 2, '2', 'standard', 'm', ?, 3, 1)")
+    .run(JSON.stringify({ headline: "两件事", summary: "有人发色图。", topics: [{ title: "新模型", points: ["能下载了", "有人拿它画 nsfw"], refs: [1] }, { title: "求色图", points: [] }] }));
+  assert.deepEqual(callTool(context, "read_report", { id: "day:2026-12-18" }), { headline: "两件事", summary: "", topics: [{ title: "新模型", points: ["能下载了"], refs: [1] }], left_out_adult: 3 });
+  assert.equal(callTool(context, "read_report", { id: "day:2026-12-18", include_adult: true }).topics.length, 2);
+});
+
 test("a group set to 只收图 is listed but not read", (t) => {
   const context = withContext(t, { rawMessages: true, watchlist: [WATCHLIST[0], { groupId: "2", name: "闲聊群", level: "pictures" }] });
   assert.equal(callTool(context, "list_groups").groups.length, 2);

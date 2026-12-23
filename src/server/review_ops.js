@@ -11,6 +11,7 @@ const { ensureBriefingSchema } = require("../briefing_store");
 const background = require("./background");
 const { isLlmConfigured: llmConfigured } = require("../llm_route");
 const engine = require("../briefing_engine");
+const { picturesOnly } = require("../group_levels");
 const review = require("../review_store");
 const aiJobs = require("./ai_jobs");
 const { summarizeUsage } = require("../llm_usage");
@@ -49,10 +50,11 @@ const getDay = ({ day }) => {
   const db = state.getStore();
   const now = nowUnix();
   const usage = summarizeUsage(db, { nowUnix: now, days: 30, prices: priceTable(config) });
+  const noAiGroups = picturesOnly(config.watchlist);
   return {
-    ...review.dayReview(db, { day, now }),
+    ...review.dayReview(db, { day, now, noAiGroups }),
     status: {
-      backfillChunks: review.planBackfill(db, { day, now }).length,
+      backfillChunks: review.planBackfill(db, { day, now, noAiGroups }).length,
       llmConfigured: llmConfigured(config),
       pause: engine.pauseStatus(db, now),
       backgroundRunning: background.getStatus().running,
@@ -71,7 +73,7 @@ const backfill = ({ day }) => {
     throw new Error("还没有配置 AI 服务，无法补齐总结。");
   }
   const db = state.getStore();
-  const result = review.backfillDay(db, { day, now: nowUnix() });
+  const result = review.backfillDay(db, { day, now: nowUnix(), noAiGroups: picturesOnly(config.watchlist) });
   const tick = result.chunks > 0 ? background.runNow({ force: false }) : { started: false, reason: "nothing-to-do" };
   return { ...result, started: tick.started, reason: tick.reason ?? null };
 };

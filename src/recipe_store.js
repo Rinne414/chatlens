@@ -8,7 +8,9 @@ const { gpuName, modelName } = require("./recipe_names");
 const { megapixelsOf } = require("./recipe_scan");
 
 const MAX_TRIES = 3;
-const SCANNED_KEY = "recipes_scanned_until";
+// { groupId: unix }: each group's own mark, so one that is followed (or read)
+// later still has its old messages looked at.
+const SCANNED_KEY = "recipes_scanned_groups";
 // Messages are sometimes stored days after they were sent.
 const RESCAN_SECONDS = 14 * 86400;
 const FIELDS = ["model", "gpu", "gpuCount", "resolution", "batch", "steps", "secondsPerStep", "secondsPerImage", "vramGb", "method", "rank", "learningRate", "optimizer", "note"];
@@ -44,8 +46,8 @@ const ensureRecipeSchema = (db) => {
 
 const settledKeys = (db) => new Set(db.prepare("SELECT group_id || '|' || row_id AS key FROM recipe_looked WHERE done = 1").all().map((row) => row.key));
 
-const scanFrom = (db) => Math.max(0, Number(getState(db, SCANNED_KEY) ?? 0) - RESCAN_SECONDS);
-const setScannedUntil = (db, unix) => setState(db, SCANNED_KEY, String(unix));
+const scanFrom = (db, groupId) => Math.max(0, (Number(getState(db, SCANNED_KEY, {})?.[groupId]) || 0) - RESCAN_SECONDS);
+const setScannedUntil = (db, groupIds, unix) => setState(db, SCANNED_KEY, { ...getState(db, SCANNED_KEY, {}), ...Object.fromEntries(groupIds.map((groupId) => [groupId, unix])) });
 
 const pick = (recipe) => Object.fromEntries(FIELDS.filter((name) => recipe[name] !== null && recipe[name] !== undefined && recipe[name] !== "").map((name) => [name, recipe[name]]));
 

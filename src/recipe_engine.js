@@ -111,7 +111,10 @@ const requireReports = (raw) => {
   }
 };
 
-const pendingTalks = (db, groupIds) => scan.talksOf(scan.candidatesOf(db, { groupIds, fromUnix: store.scanFrom(db), settled: store.settledKeys(db) }));
+const pendingTalks = (db, groupIds) => {
+  const settled = store.settledKeys(db);
+  return groupIds.flatMap((groupId) => scan.talksOf(scan.candidatesOf(db, { groupIds: [groupId], fromUnix: store.scanFrom(db, groupId), settled })));
+};
 
 // groupIds: the groups an AI may read. progress({ done, total, found }) after every call.
 const collectRecipes = async (db, client, { groupIds, now, progress = () => {} }) => {
@@ -146,7 +149,7 @@ const collectRecipes = async (db, client, { groupIds, now, progress = () => {} }
   };
   await Promise.all(Array.from({ length: Math.min(CALLS_AT_ONCE, calls.length) }, work));
   if (result.failed === 0) {
-    store.setScannedUntil(db, now);
+    store.setScannedUntil(db, groupIds, now);
   }
   return result;
 };

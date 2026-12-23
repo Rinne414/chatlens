@@ -45,8 +45,13 @@ const needLlm = () => {
 const planReadOnly = (query) => {
   const choice = checkedChoice(query);
   const db = new Database(path.join(state.toolRoot, "store", "messages.db"), { readonly: true, fileMustExist: true });
+  const read = readGroups(state.loadConfig().watchlist);
+  const countOf = (groupIds) => coverageOf(db, { ...choice, groupIds });
   try {
-    return coverageOf(db, choice);
+    const plan = countOf(choice.groupIds.filter((groupId) => read.includes(groupId)));
+    const other = countOf(choice.groupIds.filter((groupId) => !read.includes(groupId)));
+    // unread: in groups no AI reads (any more), so nothing will summarize them.
+    return { messages: plan.messages + other.messages, summarized: plan.summarized + other.summarized, queued: plan.queued, missing: plan.missing, unread: other.queued + other.missing };
   } finally {
     db.close();
   }
@@ -69,11 +74,13 @@ const fill = async (body) => {
   }
   const db = store();
   let messages = 0;
+  let retried = 0;
   for (const day of daysOf(db, { ...choice, groupIds })) {
     messages += review.backfillDay(db, { day, now: nowUnix(), groupIds }).messages;
+    retried += review.retryGivenUp(db, { day, groupIds });
     await breathe();
   }
-  const tick = messages > 0 ? background.runNow({ force: false }) : { started: false };
+  const tick = messages + retried > 0 ? background.runNow({ force: false }) : { started: false };
   return { messages, started: tick.started };
 };
 
