@@ -16,6 +16,7 @@ const grokOps = require("./grok_ops");
 const digestOps = require("./digest_ops");
 const askOps = require("./ask_ops");
 const articleOps = require("./article_ops");
+const yearOps = require("./year_ops");
 const agentOps = require("./agent_ops");
 const personaOps = require("./persona_ops");
 const reviewOps = require("./review_ops");
@@ -1031,7 +1032,7 @@ const handleApi = async (request, response, url, { remote = false } = {}) => {
     }
 
     if (request.method === "GET" && url.pathname === "/api/review/calendar") {
-      sendJson(response, 200, reviewOps.getCalendar({ from: url.searchParams.get("from"), to: url.searchParams.get("to") }));
+      sendJson(response, 200, await reviewOps.getCalendar({ from: url.searchParams.get("from"), to: url.searchParams.get("to") }));
       return;
     }
 
@@ -1106,6 +1107,11 @@ const handleApi = async (request, response, url, { remote = false } = {}) => {
 
     if (url.pathname === "/api/agent-access" && ["GET", "POST"].includes(request.method)) {
       sendJson(response, 200, request.method === "GET" ? agentOps.getAccess() : agentOps.saveAccess(await readBody(request)));
+      return;
+    }
+
+    if (url.pathname === "/api/year" && ["GET", "POST"].includes(request.method)) {
+      sendJson(response, 200, request.method === "GET" ? yearOps.status({ year: url.searchParams.get("year") }) : yearOps.start(await readBody(request)));
       return;
     }
 

@@ -3,7 +3,11 @@
 // Server glue for 回顾: the calendar, one day's review, 补齐 (backfill a day's
 // AI summaries through the background briefing) and topic search.
 
+const path = require("node:path");
+const Database = require("better-sqlite3-multiple-ciphers");
 const state = require("./toolkit_state");
+const readWorker = require("./read_worker");
+const { ensureBriefingSchema } = require("../briefing_store");
 const background = require("./background");
 const { isLlmConfigured: llmConfigured } = require("../llm_route");
 const engine = require("../briefing_engine");
@@ -19,14 +23,25 @@ const DAY_SECONDS = 86400;
 const nowUnix = () => Math.floor(Date.now() / 1000);
 
 
-const getCalendar = ({ from, to }) => {
-  const db = state.getStore();
+// Runs in the read worker: the first count of a cold year reads every day it
+// shows (9.6 s measured), and every other page waited for it.
+const getCalendarReadOnly = ({ from, to }) => {
   const { start: fromStart } = review.dayBounds(from);
   const { start: toStart } = review.dayBounds(to);
   if (toStart < fromStart || (toStart - fromStart) / DAY_SECONDS > MAX_CALENDAR_DAYS) {
     throw new Error(`日期范围应在 ${MAX_CALENDAR_DAYS} 天以内。`);
   }
-  return review.calendar(db, { fromDay: from, toDay: to });
+  const db = new Database(path.join(state.toolRoot, "store", "messages.db"), { readonly: true, fileMustExist: true });
+  try {
+    return review.calendar(db, { fromDay: from, toDay: to });
+  } finally {
+    db.close();
+  }
+};
+
+const getCalendar = (range) => {
+  ensureBriefingSchema(state.getStore());
+  return readWorker.call("reviewCalendar", range);
 };
 
 const getDay = ({ day }) => {
@@ -90,4 +105,4 @@ const search = ({ q, messageOffset = 0, fromUnix = null, toUnix = null, more = f
   });
 };
 
-module.exports = { getCalendar, getDay, backfill, search, startExpand, getExpand };
+module.exports = { getCalendar, getCalendarReadOnly, getDay, backfill, search, startExpand, getExpand };

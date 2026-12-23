@@ -971,6 +971,9 @@ const reviewArticleEntry = () => el("button", {
   onclick: () => openArticleView(reviewState.day === null ? {} : { fromDay: reviewState.day, toDay: reviewState.day }),
 }, "把几天写成文章");
 
+// 「年度回顾」 (year.js).
+const reviewYearEntry = () => el("button", { class: "btn review-article", type: "button", onclick: () => openYearView() }, "年度回顾");
+
 const renderReviewView = () => {
   const root = $("#view-review");
   if (root === null) {
@@ -984,8 +987,8 @@ const renderReviewView = () => {
   // While the reports sit in the main column the side holds only the calendar.
   const calendar = reviewCalendar();
   const side = idle
-    ? [calendar, calendar === null ? null : reviewArticleEntry()]
-    : [calendar, reviewArticleEntry(), digestReportList("week", reviewPickReport, selected), digestReportList("month", reviewPickReport, selected)];
+    ? [calendar, calendar === null ? null : reviewArticleEntry(), calendar === null ? null : reviewYearEntry()]
+    : [calendar, reviewArticleEntry(), reviewYearEntry(), digestReportList("week", reviewPickReport, selected), digestReportList("month", reviewPickReport, selected)];
   const hasSide = side.some((part) => part !== null);
   setChildren(root, el("div", { class: `review-page ${hasSide ? "" : "no-side"}` },
     reviewSearchBar(),

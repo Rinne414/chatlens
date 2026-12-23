@@ -19,6 +19,7 @@ const AI_PURPOSE_LABELS = {
   interests: "简报：找你在意的事",
   ask: "问群聊的回答",
   article: "写成文章",
+  year: "年度回顾",
   expand: "回顾搜索：换几种说法",
   persona: "个人页的角色卡",
   redo: "用详细模式重做过去的摘要",
