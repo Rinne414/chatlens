@@ -13,12 +13,18 @@ const messageStore = require("../src/message_store");
 const { ensureBriefingSchema } = require("../src/briefing_store");
 const { ensureUsageSchema } = require("../src/llm_usage");
 const { createClient } = require("../src/llm_summarizer");
-const { gather, enough, HELD_OUT } = require("../src/persona_material");
-const { realSide } = require("../src/persona_card");
+const { gather, enough } = require("../src/persona_material");
+const { gatherScenes } = require("../src/persona_scenes");
+const { cleanRole } = require("../src/persona_role");
+const { tavernCard } = require("../src/persona_tavern");
+const { realSide } = require("../src/persona_blind");
+const { cardPng } = require("../src/persona_png");
+const { readImageTextChunks } = require("../src/image_text_chunks");
 const { ensurePersonaSchema, getPersona, deletePersona } = require("../src/persona_store");
 const { run } = require("../src/persona_run");
 
 const NOW = 1_800_000_000;
+const HELD_OUT = 24;
 const ANNA = "20002";
 const FRIENDS = [["30003", "鲍勃"], ["40004", "小周"], ["50005", "老李"]];
 
@@ -79,9 +85,15 @@ const startMock = () => new Promise((resolve) => {
           stances: [{ topic: "调参", view: "先降步数", ids: first.ids }], attitudes: [{ toward: "鲍勃", how: "耐心", ids: first.ids }],
           humor: [], interests: [], facts: [{ fact: "编的", ids: ["M9999"] }], examples: [...first.ids, "E9999"],
         };
-      } else if (system.includes("扮演")) {
-        calls.push({ kind: "reply", card: prompt.card, messages: prompt.messages });
-        content = { replies: prompt.messages.map((item) => ({ n: item.n, reply: "先把步数降下来再说" })) };
+      } else if (prompt.scenes !== undefined) {
+        calls.push({ kind: "role", prompt });
+        content = {
+          reactions: [{ when: "别人问参数", how: "先叫他降步数" }, { when: "没写完的" }],
+          examples: [1, 2, 2, 999], greetings: [1], cues: [{ id: "stances1", keys: ["步数", "调", "参数"] }, { id: "stances9", keys: ["没有这条"] }, { id: "interests1", keys: [] }],
+        };
+      } else if (prompt.chats !== undefined) {
+        calls.push({ kind: "reply", card: system, messages: prompt.chats });
+        content = { replies: prompt.chats.map((item) => ({ n: item.n, messages: ["先把步数降下来", "再说"] })) };
       } else {
         calls.push({ kind: "judge", questions: prompt.questions });
         // Always says A: right exactly when the real one sits on A.
@@ -96,17 +108,20 @@ const startMock = () => new Promise((resolve) => {
 
 test("the material: replies with what they answer, spread over partners, some held back for the test", () => {
   const db = seed();
-  const material = gather(db, { uin: ANNA, now: NOW });
+  const { heldOut, scenes } = gatherScenes(db, { uin: ANNA, fromUnix: NOW - 180 * 86400, toUnix: NOW });
+  const material = gather(db, { uin: ANNA, now: NOW, heldOut });
   assert.equal(enough(material), true);
-  assert.equal(material.heldOut.length, HELD_OUT);
+  assert.equal(heldOut.length, HELD_OUT);
+  assert.equal(heldOut.every((item) => scenes.every((scene) => scene.rowId !== item.rowId)), true, "nor among the examples");
+  assert.match(heldOut[0].context.at(-1).text, /这个参数/u);
   assert.equal(material.stats.replies, 150);
   assert.equal(material.exchanges.length, 120, "40 per partner at most");
   assert.deepEqual([...new Set(material.exchanges.slice(0, 3).map((item) => item.partnerName))].sort(), ["小周", "老李", "鲍勃"].sort());
-  const held = new Set(material.heldOut.map((item) => item.rowId));
+  const held = new Set(heldOut.flatMap((item) => item.rowIds));
   assert.equal(material.exchanges.some((item) => held.has(item.rowId)), false, "what is held back is never shown to the card's writer");
-  assert.equal(material.batches.flat().some((line) => material.heldOut.some((item) => line.includes(item.reply))), false);
+  assert.equal(material.batches.flat().some((line) => heldOut.some((item) => item.said.some((said) => line.includes(said)))), false);
   assert.match(material.batches[0][0], /^E1 \[(画图群|闲聊群)\] .+：第 \d+ 轮：这个参数.+ → TA：第 \d+ 轮我觉得/u);
-  assert.equal(material.monologues.length, 30);
+  assert.equal(material.monologues.some((item) => held.has(item.rowId)), false);
   assert.equal(enough(gather(db, { uin: "99999", now: NOW })), false);
 });
 
@@ -129,19 +144,38 @@ test("the card: points keep only lines that exist, the test compares real replie
     for (const id of [...saved.card.stances[0].ids, ...saved.card.examples]) {
       assert.ok(saved.evidence[id].rowId, `evidence for ${id} leads to a real message`);
     }
-    assert.match(saved.text, /## 说话方式[\s\S]*常用的词句：再说[\s\S]*## 真实对话/u);
+    // the card a tavern imports: how they type first, a view only with the words that bring it up
+    const { data } = saved.tavern;
+    assert.match(data.description, /安娜遇到问题先动手，不信截图。[\s\S]*- 平和\n- 短句[\s\S]*单条消息一半在[\s\S]*常说的话：再说[\s\S]*别人问参数：先叫他降步数/u);
+    assert.match(data.description, /- 对鲍勃：耐心/u);
+    assert.doesNotMatch(data.description, /先降步数/u, "a single view is not in what the model always reads");
+    assert.deepEqual(data.character_book.entries.map((entry) => [entry.keys, entry.content]), [[["步数", "参数"], "{{char}}：调参：先降步数"]]);
+    assert.equal(data.mes_example.match(/<START>/gu).length, 2, "made-up and repeated numbers are gone");
+    assert.match(data.mes_example, /\{\{user\}\}: 第 \d+ 轮：这个参数[\s\S]*\{\{char\}\}: 第 \d+ 轮我觉得/u);
+    assert.deepEqual(saved.reactions, [{ when: "别人问参数", how: "先叫他降步数" }]);
+    assert.match(saved.text, /^你来扮演 安娜。[\s\S]*安娜真实的聊天/u);
+    assert.doesNotMatch(saved.text, /\{\{|<START>/u);
     // the blind test: the judge said A every time, so it found the real one where the real one was on A
     assert.equal(saved.test.asked, HELD_OUT);
     assert.equal(saved.test.spotted, Array.from({ length: HELD_OUT }, (unused, index) => realSide(index + 1)).filter((side) => side === "A").length);
-    assert.equal(saved.test.questions.every((question) => question.written === "先把步数降下来再说" && question.real.includes("我觉得先把步数降下来")), true);
+    assert.equal(saved.test.questions.every((question) => question.written === "先把步数降下来 / 再说" && question.real.includes("我觉得先把步数降下来")), true);
     // what each call was shown
     const kinds = mock.calls.map((call) => call.kind);
-    assert.deepEqual([...new Set(kinds)], ["observe", "compose", "reply", "judge"]);
+    assert.deepEqual([...new Set(kinds)], ["observe", "compose", "role", "reply", "judge"]);
     const reply = mock.calls.find((call) => call.kind === "reply");
-    assert.equal(reply.messages.some((item) => item.reply !== undefined), false, "the writer of the test replies never sees the real ones");
+    const answers = saved.test.questions.map((question) => question.real.split(" / ")[0]);
+    assert.equal(answers.some((answer) => JSON.stringify([reply.card, reply.messages]).includes(answer)), false, "the writer of the test replies never sees the real ones");
+    assert.match(reply.card, /调参：先降步数/u, "a note comes up when the talk says its word");
     const judge = mock.calls.find((call) => call.kind === "judge");
     assert.equal(JSON.stringify(judge.questions).includes("爱自己动手试"), false, "the judge never sees the card");
     assert.deepEqual(steps.filter((line) => /step=(compose|test)/u.test(line)), ["persona step=compose 0/1", "persona step=test 0/1"]);
+    // the file: the picture a tavern reads, both versions of the card inside
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "persona-")), "card.png");
+    fs.writeFileSync(file, cardPng(saved.tavern, null));
+    const { chunks } = readImageTextChunks(file);
+    const inside = (key) => JSON.parse(Buffer.from(chunks[key], "base64").toString("utf8"));
+    assert.deepEqual(inside("chara"), saved.tavern);
+    assert.deepEqual([inside("ccv3").spec, inside("ccv3").data.group_only_greetings, inside("ccv3").data.character_book.entries[0].use_regex], ["chara_card_v3", [], false]);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM llm_usage WHERE purpose = 'persona'").get().n >= 0, true);
     assert.equal(deletePersona(db, ANNA), true);
     assert.equal(getPersona(db, ANNA), null);
@@ -179,4 +213,19 @@ test("the card's writer hears every batch in turn, and its prompt stays a size a
   const lineOf = new Map(["E1", "E2", "E3", "E4"].map((id) => [id, `${id} [群] 某人：${long} → TA：${long}`]));
   const prompt = composePrompt(points, lineOf, { names: ["安娜"], stats: { groups: 2, exchanges: 400, monologues: 180 } });
   assert.ok(prompt.user.length < 100_000, `compose prompt is ${prompt.user.length} characters`);
+});
+
+test("what an AI writes about the sex life of a real person, or where to find them, does not get into the card", () => {
+  const card = {
+    portrait: "说话冲，爱开黄腔，讲模型时很直白。GitHub 是 anna-x，机器是 3090。", voice: { tone: "冲", sentences: "短" },
+    humor: [{ kind: "拿色图开玩笑" }, { kind: "自嘲" }], attitudes: [{ toward: "鲍勃", how: "常叫他做爱，也肯教他" }], stances: [{ topic: "模型", view: "只用本地的" }, { topic: "色图", view: "越多越好" }], interests: [], facts: [] };
+  const role = cleanRole({
+    reactions: [{ when: "别人聊到色色的话题", how: "接一句更露骨的" }, { when: "别人炫耀", how: "先酸一句，往性上拐" }],
+    examples: [], greetings: [], cues: [{ id: "stances1", keys: ["本地"] }, { id: "stances2", keys: ["图片"] }],
+  }, { card, scenes: [], openers: [] });
+  const { description } = tavernCard({ name: "安娜", card, role, rules: ["不加句号"], builtAt: NOW }).data;
+  assert.match(description, /打字聊天。说话冲，讲模型时很直白。机器是 3090。\n/u);
+  assert.match(description, /- 冲\n- 短\n- 不加句号\n- 开玩笑：自嘲\n- 对鲍勃：也肯教他\n/u);
+  assert.deepEqual(role.reactions, [{ when: "别人炫耀", how: "先酸一句。" }]);
+  assert.deepEqual(role.notes.map((note) => note.text), ["模型：只用本地的"]);
 });

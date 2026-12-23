@@ -670,3 +670,10 @@ test("Ctrl+K: pages, groups and words match every word typed, and any text can g
   assert.deepEqual(labels("关闭").slice(0, 1), ["退出 ChatLens"]);
   assert.equal(labels("完全不存在的词").length, 3);
 });
+
+test("a page that asks /api for a file sends the token: a bare fetch is refused with 401", () => {
+  const bare = pageScripts().flatMap((script) => fs.readFileSync(path.join(WEB, script), "utf8").split(/\r?\n/u)
+    .map((line, index, lines) => ({ at: `${script}:${index + 1}`, line, next: lines[index + 1] ?? "" })))
+    .filter(({ line, next }) => /(?<![\w.])fetch\(["'`]\/api\//u.test(line) && !/x-cc-token/u.test(line + next)).map(({ at }) => at);
+  assert.deepEqual(bare, [], "use apiResponse() (web/app.js)");
+});

@@ -315,7 +315,7 @@ const loadNewestPage = async () => {
 };
 
 // A chat as a history step: enough to open it again where it was opened.
-const chatStep = ({ groupId, groupName, fromUnix, toUnix, fromLastRead, origin, scrollToTime, scrollToRowIds }) => ({
+const chatStep = ({ groupId, groupName, fromUnix, toUnix, fromLastRead, origin, scrollToTime, scrollToRowIds, answerRowId }) => ({
   chat: {
     groupId: String(groupId),
     groupName: groupName ?? null,
@@ -325,12 +325,14 @@ const chatStep = ({ groupId, groupName, fromUnix, toUnix, fromLastRead, origin, 
     origin: origin ?? null,
     scrollToTime: Number.isFinite(scrollToTime) ? scrollToTime : null,
     scrollToRowIds: Array.isArray(scrollToRowIds) ? [...scrollToRowIds] : [],
+    answerRowId: answerRowId ?? null,
   },
 });
 
-const openChat = async ({ groupId, groupName, fromUnix, toUnix, fromLastRead, origin, scrollToTime, scrollToRowIds }) => {
+const openChat = async ({ groupId, groupName, fromUnix, toUnix, fromLastRead, origin, scrollToTime, scrollToRowIds, answerRowId }) => {
   const msg = app.msg;
-  msg.step = chatStep({ groupId, groupName, fromUnix, toUnix, fromLastRead, origin, scrollToTime, scrollToRowIds });
+  msg.step = chatStep({ groupId, groupName, fromUnix, toUnix, fromLastRead, origin, scrollToTime, scrollToRowIds, answerRowId });
+  msg.answerRowId = answerRowId ?? null;
   markViewStep(msg.step);
   // A pending auto-read from the previous chat must never fire against this group.
   if (msgObservers.readTimer !== null) {
@@ -600,7 +602,16 @@ const clearSelection = () => {
 };
 
 const showModal = (title, ...bodyNodes) => {
-  const close = () => mask.remove();
+  const close = () => {
+    document.removeEventListener("keydown", onKey);
+    mask.remove();
+  };
+  const onKey = (event) => {
+    if (event.key === "Escape" && !event.defaultPrevented) {
+      close();
+    }
+  };
+  document.addEventListener("keydown", onKey);
   const mask = el("div", { class: "modal-mask", onclick: (event) => { if (event.target === mask) { close(); } } },
     el("div", { class: "modal card" },
       el("div", { class: "row", style: "justify-content:space-between;margin-bottom:10px" },
@@ -828,7 +839,8 @@ const chatMessageNode = (item, inSelection, mediaFiles) => {
   },
     replyQuoteNode(item),
     body,
-    el("time", {}, unixToHkt(item.sentAt).slice(11, 16)));
+    el("time", {}, unixToHkt(item.sentAt).slice(11, 16)),
+    replyHereButton(item));
 };
 
 const compactMessageNode = (item, inSelection) => {
@@ -853,7 +865,7 @@ const compactMessageNode = (item, inSelection) => {
   },
     el("time", {}, unixToHkt(item.sentAt).slice(5, 16)),
     chatSpeakerName(item, "msg-speaker"),
-    el("span", { class: "msg-text" }, replyQuoteNode(item), displayText(item)));
+    el("span", { class: "msg-text" }, replyQuoteNode(item), displayText(item), replyHereButton(item)));
 };
 
 // Chat nodes for `items`, continuing after `prev` (the message rendered just
@@ -1119,7 +1131,7 @@ const renderChat = () => {
           },
         })),
       el("p", { class: "card-sub", style: "margin:8px 0 0" },
-        `提示：${pressWord === "右键" ? "右键点" : pressWord}一条消息选起点，再${pressWord}另一条选终点，可对选中段落做 AI 总结。`,
+        `提示：${pressWord === "右键" ? "右键点" : pressWord}一条消息选起点，再${pressWord}另一条选终点，可对选中段落做 AI 总结；只选一条，可以让 AI 帮你接话。`,
         msg.q.trim().length > 0 ? " 搜索只匹配文本与发言人，媒体消息可能不出现在结果里。" : null)));
 
   const range = selectionRange();
@@ -1129,6 +1141,7 @@ const renderChat = () => {
           ? `已选起点，${pressWord}另一条消息选终点`
           : selectionCount(range) === null ? "已选一段（部分不在当前载入的消息里）" : `已选 ${selectionCount(range)} 条`),
         el("button", { class: "btn small primary", onclick: summarizeSelection, disabled: app.msg.selB === null && app.msg.selA === null }, emojiLabel("🧠", "总结所选")),
+        replyHelpButton(),
         el("button", { class: "btn small", onclick: clearSelection }, "取消"));
 
   const toBottom = el("button", { class: "to-bottom", title: "回到最新", onclick: goToLatest }, "⤓");

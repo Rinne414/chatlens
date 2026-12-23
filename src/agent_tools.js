@@ -12,18 +12,13 @@
 const { formatHkt } = require("./unviewed_range");
 const { levelOf, readGroups } = require("./group_levels");
 const { digestsWithin } = require("./digest_store");
+const { isAdult } = require("./adult_words");
 const { periodBounds, isValidPeriod } = require("./digest_periods");
 
 const DAY = 86400;
 const TOPICS_PAGE = 40;
 const MESSAGES_PAGE = 100;
 const MAX_TERMS = 6;
-
-// Words that make a topic adult. Only used to leave topics out of an agent's
-// answer; nothing in the program itself is hidden by it.
-const ADULT = /nsfw|r-?18|18禁|色图|涩图|瑟图|色情|情色|成人(?:内容|向|图|视频|游戏)|露点|擦边|(?<![日记])本子|里番|ntr|调教|涩涩|色色|瑟瑟|黄图|黄油|黄片|做爱|性爱|性癖|性行为|性暗示|自慰|内裤|裸体|全裸|裸照|露出|萝莉控|正太控|阴茎|阴道|乳头|乳房|巨乳|福瑞|porn|hentai|\bsex/iu;
-
-const isAdult = (...texts) => ADULT.test(texts.filter((text) => typeof text === "string").join("\n"));
 
 const parse = (json) => {
   try {

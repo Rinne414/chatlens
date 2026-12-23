@@ -18,6 +18,7 @@ const askOps = require("./ask_ops");
 const articleOps = require("./article_ops");
 const yearOps = require("./year_ops");
 const recipeOps = require("./recipe_ops");
+const replyOps = require("./reply_ops");
 const agentOps = require("./agent_ops");
 const personaOps = require("./persona_ops");
 const reviewOps = require("./review_ops");
@@ -450,6 +451,13 @@ const handleApi = async (request, response, url, { remote = false } = {}) => {
       return;
     }
 
+    if (request.method === "GET" && url.pathname === "/api/persona/file") {
+      const file = await personaOps.cardFile({ uin: url.searchParams.get("uin"), format: url.searchParams.get("format") });
+      response.writeHead(200, { "content-type": file.contentType, "content-length": file.bytes.length, "cache-control": "no-store", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}` });
+      response.end(file.bytes);
+      return;
+    }
+
     if (request.method === "POST" && url.pathname === "/api/persona/delete") {
       sendJson(response, 200, personaOps.deletePersona(await readBody(request)));
       return;
@@ -659,6 +667,16 @@ const handleApi = async (request, response, url, { remote = false } = {}) => {
       return;
     }
 
+
+    if (request.method === "POST" && url.pathname === "/api/reply-help") {
+      sendJson(response, 200, replyOps.startReplyHelp(await readBody(request)));
+      return;
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/reply-help") {
+      sendJson(response, 200, replyOps.getReplyHelp());
+      return;
+    }
 
     if (request.method === "POST" && url.pathname === "/api/quick-summary") {
       const body = await readBody(request);

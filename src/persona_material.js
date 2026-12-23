@@ -5,9 +5,7 @@
 //
 // - exchanges: "someone said X, the person replied Y" (a quoted reply), spread
 //   over the people they talk with, so how they treat each of them shows;
-// - monologues: their longer messages, where views and ways of arguing show;
-// - heldOut: exchanges kept away from the AI that writes the card, for the
-//   blind test afterwards.
+// - monologues: their longer messages, where views and ways of arguing show.
 
 const messageStore = require("./message_store");
 
@@ -17,10 +15,6 @@ const MAX_EXCHANGES = 420;
 const MAX_PER_PARTNER = 40;
 const MAX_MONOLOGUES = 180;
 const MONOLOGUE_MIN_CHARS = 25;
-const HELD_OUT = 8;
-// Enough of each side to tell a real reply from a written one.
-const TEST_MIN_CHARS = 6;
-const TEST_MAX_CHARS = 80;
 const LINE_MAX_CHARS = 300;
 const BATCH_MAX_CHARS = 9000;
 const MAX_BATCHES = 6;
@@ -95,11 +89,6 @@ const acrossPartners = (exchanges) => {
   return picked;
 };
 
-// A sticker or picture placeholder in the real reply would give it away in the test.
-const PLACEHOLDER = /\[[^\]]*\]|nt_\d+/u;
-const testable = (exchange) => length(exchange.said) >= TEST_MIN_CHARS && length(exchange.reply) >= TEST_MIN_CHARS
-  && length(exchange.reply) <= TEST_MAX_CHARS && !PLACEHOLDER.test(exchange.reply);
-
 const exchangeLine = (item) => `${item.id} [${item.groupName}] ${item.partnerName}：${item.said} → TA：${item.reply}`;
 const monologueLine = (item) => `${item.id} [${item.groupName}] TA：${item.text}`;
 
@@ -128,20 +117,19 @@ const toBatches = (lines) => {
   return { batches, left };
 };
 
-const gather = (db, { uin, now, days = DEFAULT_DAYS }) => {
+// heldOut: scenes (persona_scenes.js) kept for the test, never shown to the card's writer.
+const gather = (db, { uin, now, days = DEFAULT_DAYS, heldOut = [] }) => {
   const fromUnix = now - days * 86400;
   const own = ownMessages(db, uin, fromUnix, now + 60);
   const replies = repliesWithOriginals(db, own);
-  // Kept from the card's writer: spread over time, never among the sampled ones.
-  const heldOut = spread(replies.filter(testable), HELD_OUT * 3).filter((unused, index) => index % 3 === 1).slice(0, HELD_OUT);
-  const held = new Set(heldOut.map((item) => `${item.groupId}|${item.rowId}`));
+  const held = new Set(heldOut.flatMap((scene) => scene.rowIds.map((rowId) => `${scene.groupId}|${rowId}`)));
   // Also where someone (the person included) quotes a held-back reply: its words would be in the material.
-  const heldWords = new Set(heldOut.map((item) => item.reply));
+  const heldWords = new Set(heldOut.flatMap((scene) => scene.said));
   const exchanges = acrossPartners(replies.filter((item) => !held.has(`${item.groupId}|${item.rowId}`) && !heldWords.has(item.said)))
     .map((item, index) => ({ ...item, id: `E${index + 1}` }));
   const quoted = new Set(replies.map((item) => `${item.groupId}|${item.rowId}`));
   const monologues = spread(
-    own.filter((message) => !quoted.has(`${message.groupId}|${message.rowId}`) && length(message.text) >= MONOLOGUE_MIN_CHARS),
+    own.filter((message) => !quoted.has(`${message.groupId}|${message.rowId}`) && !held.has(`${message.groupId}|${message.rowId}`) && length(message.text) >= MONOLOGUE_MIN_CHARS),
     MAX_MONOLOGUES,
   ).map((message, index) => ({ id: `M${index + 1}`, groupId: message.groupId, groupName: message.groupName, rowId: message.rowId, sentAt: message.sentAt, text: clip(message.text) }));
   // Mixed, so every batch holds both kinds and several groups.
@@ -167,7 +155,6 @@ const gather = (db, { uin, now, days = DEFAULT_DAYS }) => {
     range: { fromUnix: own.length >= MAX_OWN_MESSAGES ? oldest : fromUnix, toUnix: now },
     exchanges,
     monologues,
-    heldOut: heldOut.map((item, index) => ({ ...item, n: index + 1 })),
     batches,
     // exchanges / monologues: the ones the AI is shown (what did not fit is leftOut).
     stats: {
@@ -182,4 +169,4 @@ const gather = (db, { uin, now, days = DEFAULT_DAYS }) => {
 const MIN_OWN_MESSAGES = 60;
 const enough = (material) => material.stats.ownMessages >= MIN_OWN_MESSAGES && material.batches.length > 0;
 
-module.exports = { gather, enough, DEFAULT_DAYS, MIN_OWN_MESSAGES, HELD_OUT, TEST_MAX_CHARS };
+module.exports = { gather, enough, DEFAULT_DAYS, MIN_OWN_MESSAGES };

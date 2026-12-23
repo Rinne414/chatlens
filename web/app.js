@@ -140,7 +140,8 @@ const leaveIfUnpaired = async (response) => {
   }
 };
 
-const api = async (path, options = {}) => {
+// The answer itself, for files; api() below reads it as JSON.
+const apiResponse = async (path, options = {}) => {
   let response;
   try {
     response = await apiFetch(path, options);
@@ -158,12 +159,13 @@ const api = async (path, options = {}) => {
     setConnection("offline");
     throw new Error("连不上后台服务，请确认它还在运行。");
   }
-  const payload = await response.json();
   if (!response.ok) {
-    throw new Error(payload.error ?? `HTTP ${response.status}`);
+    throw new Error((await response.json()).error ?? `HTTP ${response.status}`);
   }
-  return payload;
+  return response;
 };
+
+const api = async (path, options = {}) => (await apiResponse(path, options)).json();
 
 const app = {
   state: null,
@@ -2509,7 +2511,7 @@ const renderWatchlistView = () => {
         el("p", { class: "card-sub", style: "margin:0 0 10px" }, listStatusText()),
         app.watchRefreshError ? el("div", { class: "notice risk" }, app.watchRefreshError) : null,
         knownGroups.length === 0
-          ? el("div", { class: "empty" }, "还没有群列表缓存，点「刷新群列表」读取一次（需要复制数据库，约 1-2 分钟）。")
+          ? el("div", { class: "empty" }, "还没有读过群列表，点「刷新群列表」读取一次（需要复制数据库，约 1-2 分钟）。")
           : el("div", {}, searchInput, sizedList("watchlist-known", el("div", { class: "wl-scroll" }, filtered.map(knownRow)))))));
 };
 

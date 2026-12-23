@@ -110,12 +110,14 @@ const briefDropDatePreamble = (text) => {
 
 const briefOrigin = { view: "brief", label: "简报" };
 
-const briefOpenChatAt = (groupId, groupName, sentAt, rowId) => openMessagesView({
+// answerHere: the message was said to the user, so the chat offers to help answer it.
+const briefOpenChatAt = (groupId, groupName, sentAt, rowId, { answerHere = false } = {}) => openMessagesView({
   groupId,
   groupName,
   fromUnix: sentAt - 1800,
   scrollToTime: sentAt,
   scrollToRowIds: rowId ? [rowId] : [],
+  answerRowId: answerHere ? rowId : null,
   origin: briefOrigin,
 });
 
@@ -603,7 +605,7 @@ const briefMentionThread = (thread) => {
     renderBriefView();
   };
   return el("li", { class: `brief-mention ${item.kind}${item.youWereThere ? " was-there" : ""}` },
-    el("button", { class: "brief-row-button", onclick: () => briefOpenChatAt(item.groupId, item.groupName, item.sentAt, item.rowId) },
+    el("button", { class: "brief-row-button", onclick: () => briefOpenChatAt(item.groupId, item.groupName, item.sentAt, item.rowId, { answerHere: item.kind === "at" || item.kind === "reply" }) },
       el("div", { class: "brief-mention-head" },
         el("span", { class: `brief-kind ${item.kind}` }, BRIEF_MENTION_LABELS[item.kind] ?? "和你有关"),
         el("strong", {}, item.speaker),

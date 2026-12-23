@@ -10,7 +10,8 @@ const PERSONA_STEPS = {
   material: () => "整理 TA 的发言",
   observe: (done, total) => `AI 在读 TA 的发言（第 ${done + 1} / ${total} 批）`,
   compose: () => "AI 在写角色卡",
-  test: () => "盲测：让 AI 照着卡回复，再让另一次 AI 分辨真假",
+  role: () => "AI 在从真实对话里整理怎么扮演 TA",
+  test: () => "盲测：让 AI 扮演 TA 接话，再让另一次 AI 分辨真假",
 };
 const PERSONA_KINDS = [
   ["stances", "看法和立场", (item) => [el("strong", {}, item.topic), "：", item.view]],
@@ -50,7 +51,7 @@ const loadPersona = async (uin) => {
 
 const startPersona = async (person, again) => {
   const ok = await confirmInPage(
-    `${again ? "重新生成" : "生成"} ${person.name} 的角色卡？\nAI 会读 TA 最近 180 天在所有群的发言（最多约 600 段），这些聊天原文会发给你在设置里配置的 AI 服务，大约 9 次调用，要几分钟。`,
+    `${again ? "重新生成" : "生成"} ${person.name} 的角色卡？\nAI 会读 TA 最近 180 天在所有群的发言（最多约 600 段），这些聊天原文会发给你在设置里配置的 AI 服务，大约 10 次调用，要几分钟。`,
     { confirmLabel: again ? "重新生成" : "生成" });
   if (!ok) {
     return;
@@ -76,6 +77,23 @@ const deletePersonaCard = async (person) => {
     notifyError(error);
   }
   await loadPersona(person.uin);
+};
+
+// format: "png" (the avatar with the card inside) or "json".
+const savePersonaFile = async (person, format) => {
+  personaUi.busy = true;
+  renderGroupView();
+  try {
+    const response = await apiResponse(`/api/persona/file?uin=${person.uin}&format=${format}`);
+    const url = URL.createObjectURL(await response.blob());
+    el("a", { href: url, download: `${person.name}.${format}` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    notify("已存到浏览器的下载文件夹。在酒馆的角色列表里点「导入角色」选它。");
+  } catch (error) {
+    notifyError(error);
+  }
+  personaUi.busy = false;
+  renderGroupView();
 };
 
 const copyPersonaText = async (card) => {
@@ -131,7 +149,7 @@ const personaTest = (test) => {
   const open = personaUi.open.has("test");
   return el("div", { class: "persona-test" },
     el("p", {},
-      el("strong", {}, "盲测"), `　拿 ${test.asked} 句写卡时没给 AI 看过的真实回复，让 AI 只照这张卡回同一句话，再让另一次 AI 分辨哪句是真人发的：认出了 `,
+      el("strong", {}, "盲测"), `　拿 ${test.asked} 段写卡时没给 AI 看过的聊天，让 AI 只照这张卡接话，再让另一次 AI 分辨哪句是真人发的：认出了 `,
       el("strong", {}, `${test.spotted} / ${test.asked}`), " 句。",
       el("span", { class: "kb-meta" }, "认出一半左右说明真假难分；全认出来说明这张卡还不像 TA。"),
       " ",
@@ -162,11 +180,15 @@ const personaCardBody = (card, person) => {
       el("span", { class: "gp-label" }, "说话方式"),
       el("p", {}, el("strong", {}, "语气　"), real.voice.tone),
       el("p", {}, el("strong", {}, "句子　"), real.voice.sentences),
+      (card.rules ?? []).length === 0 ? null : el("p", {}, el("strong", {}, "数出来的　"), card.rules.join("")),
       real.voice.catchphrases.length === 0 ? null : el("p", {}, el("strong", {}, "常用的词句　"),
         real.voice.catchphrases.map((phrase) => el("span", { class: "tag plain" }, phrase)))),
     PERSONA_KINDS.map(([kind, title, render]) => (real[kind].length === 0 ? null : el("div", { class: "persona-kind" },
       el("span", { class: "gp-label" }, title),
       el("ul", {}, real[kind].map((item, index) => personaPoint(card, `${kind}-${index}`, item, render)))))),
+    (card.reactions ?? []).length === 0 ? null : el("div", { class: "persona-kind" },
+      el("span", { class: "gp-label" }, "遇到什么，怎么反应"),
+      el("ul", {}, card.reactions.map((item) => el("li", { class: "persona-point" }, el("strong", {}, item.when), "：", item.how)))),
     real.examples.length === 0 ? null : el("div", { class: "persona-kind" },
       el("span", { class: "gp-label" }, "最像 TA 的真实对话"),
       el("ol", { class: "px-recent" }, real.examples.map((id) => card.evidence?.[id]).filter(Boolean).map(personaEvidenceLine))),
@@ -175,7 +197,12 @@ const personaCardBody = (card, person) => {
       `生成于 ${briefMoment(card.builtAt)} · ${card.model} · 读了 TA 最近 ${card.days} 天的 ${briefNumber(card.stats.exchanges)} 段对话和 ${briefNumber(card.stats.monologues)} 段长发言，来自 ${card.stats.groups} 个群`,
       card.stats.leftOut > 0 ? `（还有 ${briefNumber(card.stats.leftOut)} 段没读完）` : "",
       card.failedBatches > 0 ? `；有 ${card.failedBatches} 批 AI 没读成` : "", "。这是 AI 的归纳，不等于 TA 本人。"),
+    card.tavern ? null : el("p", { class: "kb-meta" }, "重新生成一次，就能存成可以导入酒馆（SillyTavern）的角色卡。"),
     el("div", { class: "gp-head-actions" },
+      card.tavern ? [
+        el("button", { class: "btn", type: "button", disabled: personaUi.busy, title: "头像图片里带着角色卡，可以直接导入 SillyTavern", onclick: () => savePersonaFile(person, "png") }, "存成酒馆角色卡"),
+        el("button", { class: "btn", type: "button", disabled: personaUi.busy, onclick: () => savePersonaFile(person, "json") }, "存成 JSON"),
+      ] : null,
       el("button", { class: "btn", type: "button", onclick: () => copyPersonaText(card) }, "复制成人设文字"),
       el("button", { class: "btn", type: "button", disabled: personaUi.busy, onclick: () => startPersona(person, true) }, "重新生成"),
       el("button", { class: "btn ghost", type: "button", onclick: () => deletePersonaCard(person) }, "删掉这张卡")),
@@ -207,7 +234,7 @@ const personaSection = (data) => {
     return [
       failed,
       el("p", {}, "让 AI 读 TA 最近 180 天在所有群的发言，写出 TA 是怎样的人：看法和立场、对不同的人怎么说话、怎么开玩笑、说话习惯，每一条都附上依据的聊天原文，最后做一次盲测看这张卡像不像。"),
-      el("p", { class: "kb-meta" }, "会把 TA 的聊天原文（最多约 600 段）发给你在设置里配置的 AI 服务，大约 9 次调用。卡只存在这台电脑上。"),
+      el("p", { class: "kb-meta" }, "会把 TA 的聊天原文（最多约 600 段）发给你在设置里配置的 AI 服务，大约 10 次调用。卡只存在这台电脑上。"),
       !state.llmConfigured ? el("p", { class: "kb-meta" }, "还没有配置 AI 服务：先到「设置」登录 Grok 或保存 API key。") : null,
       other ? el("p", { class: "kb-meta" }, other) : null,
       el("button", {

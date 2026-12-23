@@ -10,7 +10,8 @@ const test = require("node:test");
 const messageStore = require("../src/message_store");
 const { ensureBriefingSchema } = require("../src/briefing_store");
 const { ensureDigestSchema } = require("../src/digest_store");
-const { callTool, toolsFor, isAdult } = require("../src/agent_tools");
+const { callTool, toolsFor } = require("../src/agent_tools");
+const { isAdult, isAdultTalk } = require("../src/adult_words");
 
 const ROOT = path.join(__dirname, "..");
 const at = (text) => Math.floor(Date.parse(`${text}+08:00`) / 1000);

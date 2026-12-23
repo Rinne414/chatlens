@@ -21,6 +21,7 @@ const AI_PURPOSE_LABELS = {
   article: "写成文章",
   year: "年度回顾",
   recipes: "炼丹配方",
+  reply: "帮我接话",
   expand: "回顾搜索：换几种说法",
   persona: "个人页的角色卡",
   redo: "用详细模式重做过去的摘要",

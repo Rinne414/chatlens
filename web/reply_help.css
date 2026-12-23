@@ -1,0 +1,12 @@
+/* 帮我接话 (reply_help.js) */
+.reply-to { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--line-strong); max-height: 6.4em; overflow: auto; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reply-here { display: block; margin-top: 8px; }
+.reply-options { display: grid; gap: 10px; min-height: 64px; align-content: start; }
+.reply-option { display: grid; grid-template-columns: 6.5em 1fr; gap: 12px; align-items: start; width: 100%; padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.reply-option:hover, .reply-option:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
+.reply-option.copied { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.reply-intent { padding-top: 5px; color: var(--accent); font-weight: 700; }
+.reply-lines { display: grid; gap: 6px; justify-items: start; }
+.reply-line { padding: 4px 10px; border-radius: 8px; background: var(--accent); color: var(--on-accent); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reply-form { display: flex; gap: 10px; margin: 14px 0 8px; }
+.reply-form input { flex: 1; min-width: 0; }

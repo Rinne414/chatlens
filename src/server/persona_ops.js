@@ -8,6 +8,7 @@ const aiJobs = require("./ai_jobs");
 const personaStore = require("../persona_store");
 const { isLlmConfigured } = require("../llm_route");
 const { UIN } = require("../group_person");
+const { cardPng } = require("../persona_png");
 
 const store = () => personaStore.ensurePersonaSchema(state.getStore());
 
@@ -40,4 +41,30 @@ const getPersona = ({ uin }) => {
 
 const deletePersona = ({ uin }) => ({ deleted: personaStore.deletePersona(store(), validUin(uin)) });
 
-module.exports = { startPersona, getPersona, deletePersona };
+const AVATAR_TIMEOUT_MS = 8000;
+const UNSAFE_IN_NAME = /[\\/:*?"<>|\p{Cc}]/gu;
+
+// Without a network the card still comes, with the program's icon on it.
+const avatarOf = async (uin) => {
+  try {
+    const response = await fetch(`https://q1.qlogo.cn/g?b=qq&nk=${uin}&s=640`, { signal: AbortSignal.timeout(AVATAR_TIMEOUT_MS) });
+    return response.ok ? Buffer.from(await response.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
+};
+
+// The card as a file a tavern imports: { bytes, contentType, name }.
+const cardFile = async ({ uin, format }) => {
+  const who = validUin(uin);
+  const saved = personaStore.getPersona(store(), who);
+  if (!saved?.tavern) {
+    throw new Error("这张卡还不能导入酒馆：重新生成一次就可以。");
+  }
+  const name = saved.name.replaceAll(UNSAFE_IN_NAME, "").trim() || who;
+  return format === "json"
+    ? { bytes: Buffer.from(JSON.stringify(saved.tavern, null, 2), "utf8"), contentType: "application/json; charset=utf-8", name: `${name}.json` }
+    : { bytes: cardPng(saved.tavern, await avatarOf(who)), contentType: "image/png", name: `${name}.png` };
+};
+
+module.exports = { startPersona, getPersona, deletePersona, cardFile };
