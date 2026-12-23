@@ -724,6 +724,7 @@ const handleApi = async (request, response, url, { remote = false } = {}) => {
         remove: Array.isArray(body.remove) ? body.remove : [],
         levels: body.levels !== null && typeof body.levels === "object" && !Array.isArray(body.levels) ? body.levels : {},
       });
+      briefing.applyGroupLevels();
       // The rail lists the followed groups; show the change now, not after its cache expires.
       railOps.invalidateRail();
       sendJson(response, 200, { watchlist: entries });

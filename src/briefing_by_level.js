@@ -5,6 +5,7 @@
 // client and merge spacing. 只收图 groups never reach the AI.
 
 const engine = require("./briefing_engine");
+const { parkChunks } = require("./briefing_store");
 const levels = require("./group_levels");
 
 // The same connection asked for standard-level answers. `state` stays shared:
@@ -17,6 +18,9 @@ const briefLevelGate = (gate) => ({
   // Someone who set merges further apart still gets their own spacing.
   reduceIntervalSeconds: Math.max(levels.BRIEF_ENGINE.reduceIntervalSeconds, gate.reduceIntervalSeconds ?? 0),
 });
+
+// Before anything of a round, and as soon as a level is changed.
+const applyLevels = (db, watchlist) => parkChunks(db, levels.picturesOnly(watchlist));
 
 const closeChunks = (db, groupIds, { watchlist, now, force, gate }) => {
   const split = levels.splitByLevel(groupIds, watchlist);
@@ -54,4 +58,4 @@ const mergeBriefs = async (db, client, groupIds, { watchlist, now, force, log, g
   return addOutcomes(full, brief);
 };
 
-module.exports = { closeChunks, mapChunks, mergeBriefs };
+module.exports = { applyLevels, closeChunks, mapChunks, mergeBriefs };

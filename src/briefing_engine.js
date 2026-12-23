@@ -289,6 +289,9 @@ const mapPendingChunks = async (db, client, { now, log = () => {}, ...overrides 
     if (outcome.routeDown !== null) {
       return;
     }
+    if (!store.isStillQueued(db, chunk.chunkId)) {
+      return;
+    }
     const isJob = chunk.redo === 1;
     if (isJob && (currentDetail(client) !== "detailed" || jobTaken >= options.maxJobPerRun)) {
       outcome.jobDeferred += 1;

@@ -140,18 +140,19 @@ const keyOf = (row) => `${row.groupId}|${row.rowId}`;
 
 // Every candidate in the lookback window that still needs asking, oldest
 // first, without its context (cheap: used to decide whether to call at all).
-const pendingRows = (db, { identity, nowUnix }) => {
+// exceptGroups: 只收图 groups, whose chat never goes to the AI.
+const pendingRows = (db, { identity, nowUnix, exceptGroups = [] }) => {
   ensureCommitmentSchema(db);
   const fromUnix = nowUnix - LOOKBACK_SECONDS;
   const toUnix = nowUnix - SETTLE_SECONDS;
   const settled = new Set(db.prepare("SELECT group_id || '|' || row_id AS key FROM commitment_looked WHERE done = 1 AND sent_at >= ?").all(fromUnix).map((row) => row.key));
   return [...ownMessages(db, { fromUnix, toUnix }), ...toMeMessages(db, { fromUnix, toUnix, identity })]
-    .filter((row) => !settled.has(keyOf(row)))
+    .filter((row) => !settled.has(keyOf(row)) && !exceptGroups.includes(String(row.groupId)))
     .sort((left, right) => left.sentAt - right.sentAt || String(left.rowId).localeCompare(String(right.rowId)));
 };
 
-const pendingCandidates = (db, { identity, nowUnix, limit }) =>
-  pendingRows(db, { identity, nowUnix }).slice(0, limit).map((row) => withContext(db, row));
+const pendingCandidates = (db, { identity, nowUnix, limit, exceptGroups }) =>
+  pendingRows(db, { identity, nowUnix, exceptGroups }).slice(0, limit).map((row) => withContext(db, row));
 
 /* ---------- the question ---------- */
 
@@ -264,7 +265,7 @@ const worthCalling = (pending, nowUnix) =>
 
 // One refresh's worth: gate() returns a reason to stop (pause, daily cap,
 // money budget) or null, and is asked before every call.
-const runCommitmentPass = async (db, { identity, callLlm, client, model, gate, nowUnix, shouldFallBack = () => false }) => {
+const runCommitmentPass = async (db, { identity, exceptGroups, callLlm, client, model, gate, nowUnix, shouldFallBack = () => false }) => {
   ensureCommitmentSchema(db);
   const outcome = { calls: 0, looked: 0, found: 0, failed: 0, waiting: 0, stoppedBy: null };
   if ((identity?.uins ?? []).length === 0) {
@@ -272,7 +273,7 @@ const runCommitmentPass = async (db, { identity, callLlm, client, model, gate, n
   }
   forgetOldLooked(db, nowUnix);
   for (;;) {
-    const pending = pendingRows(db, { identity, nowUnix });
+    const pending = pendingRows(db, { identity, nowUnix, exceptGroups });
     outcome.waiting = pending.length;
     if (!worthCalling(pending, nowUnix)) {
       break;

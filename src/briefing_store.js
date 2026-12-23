@@ -134,6 +134,27 @@ const chunksToSummarize = (db, limit) =>
     LIMIT ?
   `).all(limit);
 
+// Taken from the queue a moment ago: still there? (A group can be set to
+// 只收图 while a round is running.)
+const isStillQueued = (db, chunkId) =>
+  db.prepare("SELECT 1 FROM summary_chunks WHERE chunk_id = ? AND (status IN ('pending', 'failed') OR (status = 'done' AND redo = 1))").get(chunkId) !== undefined;
+
+// 只收图 groups (src/group_levels.js) must not reach the AI, whoever queued
+// their pieces: what waits for it is parked, and goes back into the queue when
+// the group is read again.
+const parkChunks = (db, groupIds) => {
+  const wanted = JSON.stringify(groupIds.map(String));
+  return db.transaction(() => {
+    const parked = db.prepare(`
+      UPDATE summary_chunks SET status = 'parked'
+      WHERE group_id IN (SELECT value FROM json_each(?)) AND (status = 'pending' OR (status = 'failed' AND attempts < ${MAX_CHUNK_ATTEMPTS}))
+    `).run(wanted).changes;
+    db.prepare("UPDATE summary_chunks SET redo = 0 WHERE group_id IN (SELECT value FROM json_each(?)) AND status = 'done' AND redo = 1").run(wanted);
+    const released = db.prepare("UPDATE summary_chunks SET status = 'pending' WHERE status = 'parked' AND group_id NOT IN (SELECT value FROM json_each(?))").run(wanted).changes;
+    return { parked, released };
+  })();
+};
+
 const chunkMessages = (db, chunk) =>
   db.prepare(`
     SELECT m.group_id AS groupId, COALESCE(n.name, '') AS groupName, m.row_id AS rowId, m.sent_at AS sentAt,
@@ -317,6 +338,8 @@ module.exports = {
   pendingMessages,
   insertChunk,
   chunksToSummarize,
+  isStillQueued,
+  parkChunks,
   chunkMessages,
   saveChunkResult,
   noteChunkError,

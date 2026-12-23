@@ -27,7 +27,7 @@ const { backfillStarts, recordFailedExport } = require("../backfill_replies");
 const engine = require("../briefing_engine");
 const briefWindow = require("../brief_window");
 const levelRun = require("../briefing_by_level");
-const { isReading } = require("../group_levels");
+const { isReading, picturesOnly } = require("../group_levels");
 const { callLlm, createClient, currentModel, currentDetail, setUsageRecorder, isDeclinedSummary, shouldFallBack } = require("../llm_summarizer");
 const commitments = require("../commitments");
 const interests = require("../interests");
@@ -386,6 +386,7 @@ const runCommitments = async (db, client, { config, now, gate }) => {
     const identity = messageStore.getSelfIdentity(db, messageStore.selfUinsFromDataPath(config.ntDbDir));
     return await commitments.runCommitmentPass(db, {
       identity,
+      exceptGroups: picturesOnly(config.watchlist),
       callLlm,
       client,
       model: () => currentModel(client),
@@ -566,6 +567,7 @@ const runBriefing = async ({ config, groupIds, now, force }) => {
     const gate = { ...engineOptions(config, route.primary.detail), spendCheck: moneyBudgetCheck(db, config, now) };
     requeueAccountFailuresOnce(db, { now, asJob: route.primary.detail === "detailed" });
     requeueDeclinedOnce(db, { now });
+    levelRun.applyLevels(db, config.watchlist);
     // Before anything is summarized: the summaries are for the briefing the reader opens next.
     briefWindow.settle(db, { now });
     const byLevel = { watchlist: config.watchlist, now, force, log: common.info, gate };

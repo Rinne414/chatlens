@@ -16,6 +16,7 @@ const engine = require("../briefing_engine");
 const briefWindow = require("../brief_window");
 const { levelOf } = require("../group_levels");
 const { suggestLevels } = require("../group_level_suggest");
+const { applyLevels } = require("../briefing_by_level");
 const { buildBriefing } = require("../briefing_view");
 const goodPictures = require("../good_pictures");
 const { MAX_WORDS, normalizeWords } = require("../watch_words");
@@ -197,6 +198,9 @@ const setWindow = ({ mode, restore } = {}) => {
   return { moved, ...briefWindow.windowInfo(db) };
 };
 
+// After the followed groups or their levels changed.
+const applyGroupLevels = () => applyLevels(briefingStore.ensureBriefingSchema(state.getStore()), watchlistOf(state.loadConfig()));
+
 // 「按我的使用分一下」 on the followed groups' page; nothing is saved here.
 const suggestGroupLevels = () => {
   const config = state.loadConfig();
@@ -224,4 +228,4 @@ const afterTick = async ({ ok, result }) => {
   });
 };
 
-module.exports = { suggestGroupLevels, getBriefing, hideGoodPictures, hiddenGoodPictures, markSeen, visit, setWindow, retryFailed, saveWatchWords, afterTick, watchlistOf, watchWordsOf, uinFromPath, newestMessageAt };
+module.exports = { applyGroupLevels, suggestGroupLevels, getBriefing, hideGoodPictures, hiddenGoodPictures, markSeen, visit, setWindow, retryFailed, saveWatchWords, afterTick, watchlistOf, watchWordsOf, uinFromPath, newestMessageAt };

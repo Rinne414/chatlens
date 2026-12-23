@@ -177,3 +177,43 @@ test("looked at within half an hour counts as reading", () => {
   assert.equal(levels.isReading({ at: NOW - 31 * 60 }, NOW), false);
   assert.equal(levels.isReading(null, NOW), false);
 });
+
+test("pieces already queued when a group becomes 只收图 are never sent, and wait for it to be read again", async (t) => {
+  const mock = await startMock();
+  t.after(() => mock.server.close());
+  const db = openDb(t);
+  const gate = profileFor("detailed").engine;
+  const client = createClient({ baseUrl: mock.url, apiKey: "k", model: "m", detail: "detailed" });
+  addMessages(db, "1", { count: 300, start: NOW - 2 * HOUR });
+  const asFull = [{ groupId: "1", name: "一" }];
+  const asPictures = [{ groupId: "1", name: "一", level: "pictures" }];
+  levelRun.closeChunks(db, ["1"], { watchlist: asFull, now: NOW, force: true, gate });
+  assert.equal(chunksOf(db, "1").length, 2);
+
+  levelRun.applyLevels(db, asPictures);
+  const none = await levelRun.mapChunks(db, client, { watchlist: asPictures, now: NOW, log: () => {}, gate });
+  assert.deepEqual([none.done, mock.calls.length], [0, 0]);
+  assert.equal(store.chunkStatsInWindow(db, 0)[0].queued, 0, "the briefing does not wait for them either");
+
+  levelRun.applyLevels(db, asFull);
+  const both = await levelRun.mapChunks(db, client, { watchlist: asFull, now: NOW, log: () => {}, gate });
+  assert.equal(both.done, 2);
+});
+
+test("a level changed in the middle of a round stops the pieces not sent yet", async (t) => {
+  const mock = await startMock();
+  t.after(() => mock.server.close());
+  const db = openDb(t);
+  const gate = { ...profileFor("detailed").engine, mapConcurrency: 1 };
+  const client = createClient({ baseUrl: mock.url, apiKey: "k", model: "m", detail: "detailed" });
+  addMessages(db, "1", { count: 750, start: NOW - 3 * HOUR });
+  const watchlist = [{ groupId: "1", name: "一" }];
+  levelRun.closeChunks(db, ["1"], { watchlist, now: NOW, force: true, gate });
+  const log = (line) => {
+    if (line.startsWith("briefing map ok")) {
+      levelRun.applyLevels(db, [{ groupId: "1", name: "一", level: "pictures" }]);
+    }
+  };
+  const map = await levelRun.mapChunks(db, client, { watchlist, now: NOW, log, gate });
+  assert.deepEqual([map.done, mock.calls.length], [1, 1]);
+});

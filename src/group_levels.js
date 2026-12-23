@@ -39,6 +39,8 @@ const splitByLevel = (groupIds, watchlist) => {
   return { full: at("full"), brief: at("brief"), pictures: at("pictures") };
 };
 
+const picturesOnly = (watchlist) => (watchlist ?? []).filter((entry) => levelOf(entry) === "pictures").map(idOf);
+
 // Topics the briefing lists from a group: the unimportant ones never, and from
 // a 只看大事 group only the important ones.
 const isShownTopic = (level, topic) => (level === "brief" ? topic?.importance === "high" : topic?.importance !== "low");
@@ -48,4 +50,4 @@ const isReading = (visit, now) => {
   return Number.isFinite(at) && at > 0 && now - at < READING_SECONDS;
 };
 
-module.exports = { LEVELS, DEFAULT_LEVEL, BRIEF_ENGINE, READING_SECONDS, isLevel, levelOf, levelMap, splitByLevel, isShownTopic, isReading };
+module.exports = { LEVELS, DEFAULT_LEVEL, BRIEF_ENGINE, READING_SECONDS, isLevel, levelOf, levelMap, splitByLevel, picturesOnly, isShownTopic, isReading };
