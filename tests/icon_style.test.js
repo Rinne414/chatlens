@@ -44,6 +44,16 @@ test("every page on the rail has a drawn icon, so the line set leaves no entry b
   assert.equal(run("Object.keys(NAV_ICONS).filter((name) => ICON_PATHS[name] === undefined).join(',')"), "");
 });
 
+test("the briefing keeps its cards until 报纸 is chosen, and an unknown value goes back to them", () => {
+  const run = loadPage();
+  assert.equal(run("settings.briefStyle"), "cards");
+  run("changeBriefStyle('paper')");
+  assert.equal(run("settings.briefStyle"), "paper");
+  assert.equal(run("document.documentElement.dataset.brief"), "paper");
+  run("changeBriefStyle('boxes')");
+  assert.equal(run("settings.briefStyle"), "cards");
+});
+
 test("an unknown stored value falls back to emoji", () => {
   const run = loadPage();
   assert.equal(run("ICON_STYLES.includes('svg')"), false);

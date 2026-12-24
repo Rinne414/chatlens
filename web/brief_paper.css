@@ -1,0 +1,82 @@
+/* ---------- 设置 → 界面 → 简报样式「报纸」 ----------
+   The same briefing without the boxes: rules between the sections and thin
+   lines between the rows. Nothing moves, and the default 「卡片」 is untouched. */
+
+html[data-brief="paper"] .brief-page { --rule: var(--ink); column-gap: 56px; }
+html[data-brief="paper"][data-theme="dark"] .brief-page { --rule: color-mix(in srgb, var(--ink) 45%, transparent); }
+
+/* The masthead stands on the page, closed by a double rule. */
+html[data-brief="paper"] .brief-mast { margin-bottom: 22px; padding: 4px 0 24px; background: none; border: 0; border-bottom: 3px double var(--rule); border-radius: 0; }
+html[data-brief="paper"] .brief-mast::after { display: none; }
+
+/* A heavy line opens each section; a count is only a number. */
+html[data-brief="paper"] .brief-section-title { padding-top: 12px; border-top: 2px solid var(--rule); font-size: 21px; }
+html[data-brief="paper"] .brief-count { padding: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 500; }
+/* The masthead's double rule already divides it from the first section. */
+html[data-brief="paper"] .brief-main > .brief-mast + .brief-section > .brief-section-title,
+html[data-brief="paper"] .brief-mast + * .brief-section-title:first-child { padding-top: 0; border-top: 0; }
+
+/* 答应过的事, 和你有关: a line each instead of a box each. */
+html[data-brief="paper"] .brief-commitment-title { margin: 0; padding: 8px 0; color: var(--ink); font-size: 14px; }
+html[data-brief="paper"] .brief-commitment-side + .brief-commitment-side { margin-top: 18px; }
+html[data-brief="paper"] .brief-mention-list { gap: 0; }
+html[data-brief="paper"] .brief-commitment,
+html[data-brief="paper"] .brief-mention { background: none; border: 0; border-top: 1px solid var(--line-strong); border-radius: 0; }
+html[data-brief="paper"] .brief-commitment:hover,
+html[data-brief="paper"] .brief-mention:hover { background: var(--panel); box-shadow: -12px 0 0 var(--panel), 12px 0 0 var(--panel); transform: none; }
+html[data-brief="paper"] .brief-commitment-tick { margin-left: 2px; }
+html[data-brief="paper"] .brief-commitment .brief-row-button,
+html[data-brief="paper"] .brief-mention .brief-row-button { padding-top: 11px; padding-bottom: 11px; }
+html[data-brief="paper"] .brief-mention .brief-row-button { padding-left: 0; padding-right: 0; }
+html[data-brief="paper"] .brief-commitment-what { font-size: 15.5px; }
+html[data-brief="paper"] .brief-kind { padding: 0; background: none; font-size: 12.5px; font-weight: 500; }
+html[data-brief="paper"] .brief-quote { padding: 0; border: 0; font-size: 13px; }
+html[data-brief="paper"] .brief-quote::before { content: "「"; }
+html[data-brief="paper"] .brief-quote::after { content: "」"; }
+
+/* 各群: the name is the largest, its topics are headlines. */
+html[data-brief="paper"] .brief-group-list { background: none; border: 0; border-radius: 0; }
+html[data-brief="paper"] .brief-group + .brief-group { border-top: 1px solid var(--line-strong); }
+html[data-brief="paper"] .brief-group .brief-row-button { padding: 13px 0 6px; border-radius: 0; }
+html[data-brief="paper"] .brief-group-head strong { font-size: 17px; }
+html[data-brief="paper"] .brief-group-progress { font-weight: 500; }
+html[data-brief="paper"] .brief-group-actions { margin-right: 0; }
+html[data-brief="paper"] .brief-group-actions .linklike { padding-right: 0; margin-right: 0; }
+html[data-brief="paper"] .brief-group-topics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; margin-top: 6px; }
+html[data-brief="paper"] .brief-group-topics .tag.plain { position: relative; display: block; padding: 2px 0 2px 13px; background: none; border: 0; border-radius: 0; color: var(--ink); font-size: 13px; font-weight: 500; line-height: 1.45; white-space: normal; }
+html[data-brief="paper"] .brief-group-topics .tag.plain::before { content: ""; position: absolute; top: .95em; left: 0; width: 5px; height: 5px; background: var(--accent); }
+html[data-brief="paper"] .brief-group-topics .tag.more { color: var(--muted); font-weight: 400; }
+html[data-brief="paper"] .brief-group-topics .tag.more::before { display: none; }
+html[data-brief="paper"] .brief-side .brief-level { background: none; border: 0; border-top: 1px solid var(--line-strong); border-radius: 0; box-shadow: none; }
+html[data-brief="paper"] .brief-side .brief-level:last-of-type { border-bottom: 1px solid var(--line-strong); }
+html[data-brief="paper"] .brief-side .brief-level > summary { padding-right: 4px; padding-left: 0; }
+html[data-brief="paper"] .brief-side .brief-level > summary::after { content: "›"; margin-left: auto; color: var(--muted); font-size: 18px; line-height: 1; transition: transform var(--dur); }
+html[data-brief="paper"] .brief-side .brief-level[open] > summary::after { transform: rotate(90deg); }
+html[data-brief="paper"] .brief-side .brief-level > summary:hover::after { color: var(--accent); }
+/* The list scrolls inside the column: the last row fades instead of being sliced. */
+@media (min-width: 1700px) {
+  html[data-brief="paper"] .brief-side .brief-group-list { padding-bottom: 24px; mask-image: linear-gradient(#000 calc(100% - 36px), transparent); }
+}
+
+/* 值得知道的事: the first three are the headlines, the rest follow in rows. */
+html[data-brief="paper"] .brief-things-head { padding-top: 12px; border-top: 2px solid var(--rule); }
+html[data-brief="paper"] .brief-things-head .brief-section-title { padding-top: 0; border-top: 0; }
+html[data-brief="paper"] .brief-page .thing-list { gap: 0; }
+html[data-brief="paper"] .brief-page .thing-row { display: grid; grid-template-columns: 5em minmax(0, 1fr); gap: 3px 14px; padding: 13px 0; background: none; border: 0; border-top: 1px solid var(--line-strong); border-radius: 0; box-shadow: none; transform: none; }
+html[data-brief="paper"] .brief-page .thing-row:hover { background: var(--panel); }
+html[data-brief="paper"] .brief-page .thing-row-head { display: contents; }
+html[data-brief="paper"] .brief-page .thing-row > :not(.thing-row-head) { grid-column: 2; }
+html[data-brief="paper"] .brief-page .thing-row .thing-kind { grid-column: 1; align-self: baseline; padding: 0; background: none; border: 0; color: var(--thing-line); font-size: 13px; }
+html[data-brief="paper"] .brief-page .thing-row.thing-chat .thing-kind { color: var(--muted); }
+html[data-brief="paper"] .brief-page .thing-row-head strong { grid-column: 2; font-size: 15.5px; }
+html[data-brief="paper"] .brief-page .thing-row:nth-child(-n+3) .thing-row-head strong { font-family: var(--serif); font-size: 21px; letter-spacing: .02em; }
+
+@media (max-width: 900px) {
+  html[data-brief="paper"] .brief-group-topics { grid-template-columns: minmax(0, 1fr); }
+  html[data-brief="paper"] .brief-page .thing-row:nth-child(-n+3) .thing-row-head strong { font-size: 18px; }
+}
+
+/* On a phone the date line wraps: its parts start at the same edge. */
+html.phone[data-brief="paper"] .brief-window { margin-left: 0; }
+html.phone[data-brief="paper"] .brief-window > * { margin-left: 0; padding-left: 0; }
+html.phone[data-brief="paper"] .brief-window > .brief-window-mode { margin-left: -5px; }

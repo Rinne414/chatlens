@@ -448,19 +448,24 @@ const renderSettingsView = () => {
 /* --- how the interface looks --- */
 
 const ICON_STYLE_NAMES = [["emoji", "表情符号"], ["line", "线条图标"]];
+const BRIEF_STYLE_NAMES = [["cards", "卡片"], ["paper", "报纸"]];
+
+const lookRow = (label, names, chosen, onChoose) =>
+  el("div", { class: "look-row" },
+    el("span", { class: "look-label" }, label),
+    el("div", { class: "chips", role: "group", "aria-label": label },
+      names.map(([value, name]) => el("button", {
+        class: `chip ${chosen === value ? "on" : ""}`,
+        type: "button",
+        "aria-pressed": String(chosen === value),
+        onclick: () => onChoose(value),
+      }, name))));
 
 const renderLookCard = () =>
   el("div", { class: "card", "data-testid": "look-card" },
     el("h2", { id: "settings-look" }, "界面"),
-    el("div", { class: "look-row" },
-      el("span", { class: "look-label" }, "图标"),
-      el("div", { class: "chips", role: "group", "aria-label": "图标" },
-        ICON_STYLE_NAMES.map(([value, name]) => el("button", {
-          class: `chip ${settings.iconStyle === value ? "on" : ""}`,
-          type: "button",
-          "aria-pressed": String(settings.iconStyle === value),
-          onclick: () => changeIconStyle(value),
-        }, name)))));
+    lookRow("图标", ICON_STYLE_NAMES, settings.iconStyle, changeIconStyle),
+    lookRow("简报样式", BRIEF_STYLE_NAMES, settings.briefStyle, changeBriefStyle));
 
 /* --- pages that moved off the rail --- */
 

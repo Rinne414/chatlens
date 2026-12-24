@@ -348,12 +348,22 @@ const readThemeChoice = () => {
 };
 // Which icons the interface shows: "emoji", or "line" (the drawn ones in icons.js).
 const ICON_STYLES = ["emoji", "line"];
-const readIconStyle = () => {
+// How the briefing looks: "cards", or "paper" (rules instead of boxes, brief_paper.css).
+const BRIEF_STYLES = ["cards", "paper"];
+// The stored choice, or the first one.
+const readStyle = (key, styles) => {
   try {
-    const stored = localStorage.getItem("cc-icons");
-    return ICON_STYLES.includes(stored) ? stored : "emoji";
+    const stored = localStorage.getItem(key);
+    return styles.includes(stored) ? stored : styles[0];
   } catch {
-    return "emoji";
+    return styles[0];
+  }
+};
+const storeStyle = (key, value) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Private windows may refuse storage; the choice still applies now.
   }
 };
 const themeOf = (choice) => (choice === "system" ? (systemDark?.matches ? "dark" : "light") : choice);
@@ -364,7 +374,8 @@ const settings = {
   theme: themeOf(readThemeChoice()),
   // "auto" follows the viewport width (see app.css); a number overrides it.
   zoom: readZoomChoice(),
-  iconStyle: readIconStyle(),
+  iconStyle: readStyle("cc-icons", ICON_STYLES),
+  briefStyle: readStyle("cc-brief", BRIEF_STYLES),
   // Always on, with no toggle. A field because it also gates real avatar
   // images, not just nav emoji.
   icons: true,
@@ -389,6 +400,7 @@ const iconAndWord = (name, emoji, word) =>
 const applySettings = () => {
   document.documentElement.dataset.theme = settings.theme;
   document.documentElement.dataset.icons = settings.iconStyle;
+  document.documentElement.dataset.brief = settings.briefStyle;
   for (const button of document.querySelectorAll("#nav button")) {
     const name = button.dataset.view;
     button.replaceChildren(...iconAndWord(name, NAV_ICONS[name] ?? "", VIEW_TITLES[name] ?? name));
@@ -431,11 +443,15 @@ const changeZoom = (value) => {
 // 设置 → 界面 → 图标. The page in view is drawn again so its labels follow.
 const changeIconStyle = (value) => {
   settings.iconStyle = ICON_STYLES.includes(value) ? value : "emoji";
-  try {
-    localStorage.setItem("cc-icons", settings.iconStyle);
-  } catch {
-    // Private windows may refuse storage; the choice still applies now.
-  }
+  storeStyle("cc-icons", settings.iconStyle);
+  applySettings();
+  renderCurrentView();
+};
+
+// 设置 → 界面 → 简报样式.
+const changeBriefStyle = (value) => {
+  settings.briefStyle = BRIEF_STYLES.includes(value) ? value : "cards";
+  storeStyle("cc-brief", settings.briefStyle);
   applySettings();
   renderCurrentView();
 };

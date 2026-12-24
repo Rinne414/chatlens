@@ -1155,6 +1155,8 @@ html.phone .cc-notices { bottom: 84px; }
 #theme-toggle { gap: 6px; }
 .rail-quit .line-icon { width: 14px; height: 14px; margin-right: 5px; }
 .look-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.look-row + .look-row { margin-top: 12px; }
+.look-label { min-width: 4.5em; }
 .look-label { color: var(--muted); font-size: 13px; }
 
 /* ---- the rail's foot: theme and text size on one line ---- */
