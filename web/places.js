@@ -130,6 +130,11 @@ const pageIndex = (rootSelector, label) => {
     headings.map((heading) => el("button", {
       class: "page-index-item",
       type: "button",
-      onclick: () => heading.closest(".card").scrollIntoView({ behavior: "smooth", block: "start" }),
+      onclick: (event) => {
+        const card = heading.closest(".card");
+        // The bar stays on top and takes several lines on a narrow screen.
+        card.style.scrollMarginTop = `${event.currentTarget.closest(".page-index").offsetHeight + 12}px`;
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+      },
     }, heading.textContent.trim().replace(/（.*$/u, ""))));
 };

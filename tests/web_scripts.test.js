@@ -612,6 +612,14 @@ test("a backup table row never says 可清理 or 没有文件 for a group whose 
   assert.equal(stopped.match(/没扫完/gu).length, 2);
 });
 
+test("the briefing's last line does not promise new messages while the setup is not finished", () => {
+  const context = loadPageContext();
+  const textOf = (node) => (typeof node === "string" ? node : `${node?._text ?? ""}${(node?.children ?? []).map(textOf).join("")}`);
+  const footer = (background) => textOf(vm.runInContext("briefFooter", context)({ status: { background } }));
+  assert.match(footer({ settings: { enabled: true, intervalMinutes: 15 } }), /后台每 15 分钟自动收消息/u);
+  assert.doesNotMatch(footer({ settings: { enabled: true, intervalMinutes: 15 }, readinessProblem: "还没有保存数据库密钥" }), /自动收消息/u);
+});
+
 test("这次更新的新东西: every link opens a real page, and 知道了 hides the card", () => {
   const context = loadPageContext();
   const items = JSON.parse(JSON.stringify(vm.runInContext("WHATS_NEW", context)));

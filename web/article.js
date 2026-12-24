@@ -278,7 +278,7 @@ const articlePlanLine = () => {
     return el("p", { class: "article-plan" }, "这几天这些群没有收到消息。");
   }
   return el("div", { class: "article-plan row" },
-    el("span", {}, `${briefNumber(plan.messages)} 条消息${plan.missing + plan.queued + plan.unread === 0 ? "" : `，总结过 ${briefNumber(plan.summarized)} 条`}`),
+    el("span", {}, `${briefNumber(plan.messages)} 条消息${plan.missing + plan.queued + plan.unread === 0 ? "" : plan.summarized === 0 ? "，都还没总结，现在写不了" : `，总结过 ${briefNumber(plan.summarized)} 条`}`),
     plan.queued > 0 ? el("span", { class: "kb-meta" }, `${briefNumber(plan.queued)} 条在排队总结`) : null,
     plan.unread > 0 ? el("span", { class: "kb-meta" }, `${briefNumber(plan.unread)} 条在「只收图」的群里，不总结`) : null,
     plan.missing > 0 ? el("button", { class: "btn small", type: "button", onclick: fillArticle }, `先把没总结的 ${briefNumber(plan.missing)} 条补上`) : null);

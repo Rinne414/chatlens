@@ -23,7 +23,7 @@ const WHATS_NEW = [
   { title: "炼丹配方", detail: "群友报过的训练和出图速度、学习率、显存占用，整理成能排序、能按模型和显卡筛选的表，每一行都能点回原话。", view: "recipes", selector: ".kb-tabs" },
   { title: "帮我接话", detail: "在「消息」里点一条消息，再按「帮我接话」：AI 按你平时说话的样子写出几种回法，点一下就复制。不会替你发出去。", view: null, selector: null },
   { title: "角色卡重做了，能放进酒馆", detail: "个人页的角色卡换了写法，可以存成图片或 JSON，按 SillyTavern（酒馆）的角色卡格式。写的是真人，只留给自己用。", view: null, selector: null },
-  { title: "给 AI 助手查（要自己打开）", detail: "在设置里复制一条命令，Claude Code、Codex 等就能查这台电脑上整理好的总结。只读，默认不给群友的原话。", view: "settings", selector: "#agent-card" },
+  { title: "给 AI 助手查（要自己接上）", detail: "在设置里复制一条命令，Claude Code、Codex 等就能查这台电脑上整理好的总结。只读，默认不给群友的原话。", view: "settings", selector: "#agent-card" },
   { title: "简报多一种样子：报纸", detail: "少一点框，用线分段。设置里随时切换，默认还是原来的卡片。", view: "settings", selector: "[data-testid='look-card']" },
 ];
 

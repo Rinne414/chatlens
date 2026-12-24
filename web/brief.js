@@ -1064,7 +1064,7 @@ const briefFooter = (data) => {
   return el("footer", { class: "brief-footer" },
     settingsOf.enabled === false
       ? "后台刷新已关闭"
-      : `后台每 ${settingsOf.intervalMinutes ?? 15} 分钟自动收消息`,
+      : background.readinessProblem ? "还没设置好，后台不会收消息" : `后台每 ${settingsOf.intervalMinutes ?? 15} 分钟自动收消息`,
     budget ? ` · 今天 AI 调用 ${budget.used} 次（每日上限 ${budget.limit}）` : "",
     briefSpend(data.status?.spendToday) ? `，约 ${briefSpend(data.status.spendToday)}` : "",
     " · ",

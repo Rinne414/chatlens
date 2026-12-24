@@ -61,7 +61,7 @@ const renderRailGroups = () => {
     class: "rail-section-action desktop-action",
     type: "button",
     title: "添加或移除关注的群",
-    onclick: () => openView("watchlist"),
+    onclick: () => openFromSheet("watchlist"),
   }, label);
   if (groups.length === 0) {
     setChildren(node, railState.data === null ? null : manageButton("+ 添加关注群"));
