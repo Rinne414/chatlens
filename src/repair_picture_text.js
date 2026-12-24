@@ -159,6 +159,20 @@ const repairClientTags = (store, bodyOf) => {
   return result;
 };
 
+// 答应过的事 keeps its own copy of the words.
+const repairCommitmentQuotes = (store) => {
+  if (store.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'commitments'").get() === undefined) {
+    return 0;
+  }
+  const rows = store.prepare("SELECT group_id AS groupId, row_id AS rowId, quote FROM commitments WHERE quote LIKE '%nt\\__%' ESCAPE '\\'").all()
+    .filter((row) => CLIENT_TAG.test(row.quote) && withoutTag(row.quote) !== "");
+  const update = store.prepare("UPDATE commitments SET quote = ? WHERE group_id = ? AND row_id = ?");
+  for (const row of rows) {
+    update.run(withoutTag(row.quote), row.groupId, row.rowId);
+  }
+  return rows.length;
+};
+
 const stickerKinds = (kinds) => [...new Set(kinds.split(",").filter(Boolean).map((kind) => (kind === "image" ? "sticker" : kind)))].join(",");
 
 const repairMediaRows = (store, bodyOf) => {
@@ -204,7 +218,7 @@ const repairStore = ({ store, bodyOf, now = Math.floor(Date.now() / 1000) }) => 
       result.media = repairMediaRows(store, bodyOf);
     });
     once(CLIENT_TAG_STATE_KEY, () => {
-      result.tags = repairClientTags(store, bodyOf);
+      result.tags = { ...repairClientTags(store, bodyOf), quotes: repairCommitmentQuotes(store) };
     });
   })();
   return result;

@@ -11,6 +11,7 @@ const test = require("node:test");
 const Database = require("better-sqlite3-multiple-ciphers");
 const messageStore = require("../src/message_store");
 const pictureStore = require("../src/picture_store");
+const { ensureCommitmentSchema } = require("../src/commitments");
 const { ensureBriefingSchema, getState, setState } = require("../src/briefing_store");
 const { messagePictures, STICKER_SEQ_BASE } = require("../src/picture_elements");
 const { getMessageText, labelStickerRefs } = require("../src/export_group_recent");
@@ -190,12 +191,17 @@ test("stored rows that end in the tag, or are only the tag, are read again once"
   for (const [id, text] of [["1", "生日快乐 nt_1"], ["2", "nt_1"], ["3", "@某人 nt_1 早"], ["4", "nt_1"], ["5", "print_1 说的 nt_12"], ["6", "说过的话 nt_1"]]) {
     add.run(id, text);
   }
+  ensureCommitmentSchema(db);
+  const promise = db.prepare("INSERT INTO commitments (group_id, row_id, kind, what, quote, sent_at, created_at) VALUES ('1', ?, 'mine', '画图', ?, 5, 5)");
+  promise.run("1", "給你畫一個 nt_1");
+  promise.run("5", "print_1 说的 nt_12");
   const bodies = { 1: fieldBytes(40800, textElement("生日快乐")).toString("hex"), 2: fieldBytes(40800, textElement("6")).toString("hex"), 6: fieldBytes(40800, textElement("撤回了一条消息")).toString("hex") };
   const bodyOf = (_group, id) => bodies[id] ?? null;
   assert.equal(repair.repairDone(db), false);
   const result = repair.repairStore({ store: db, bodyOf, now: 7 });
   assert.equal(result.text, undefined);
-  assert.deepEqual(result.tags, { checked: 5, fromQq: 2, byShape: 3, updated: 4, removed: 0 });
+  assert.deepEqual(result.tags, { checked: 5, fromQq: 2, byShape: 3, updated: 4, removed: 0, quotes: 1 });
+  assert.deepEqual(db.prepare("SELECT quote FROM commitments ORDER BY row_id").all().map((row) => row.quote), ["給你畫一個", "print_1 说的 nt_12"]);
   assert.deepEqual(db.prepare("SELECT text FROM messages ORDER BY row_id").all().map((row) => row.text), ["生日快乐", "6", "@某人 早", "nt_1", "print_1 说的 nt_12", "说过的话"]);
   assert.equal(repair.repairDone(db), true);
   assert.deepEqual(repair.repairStore({ store: db, bodyOf, now: 8 }), {});
