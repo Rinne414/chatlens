@@ -615,7 +615,8 @@ test("a backup table row never says 可清理 or 没有文件 for a group whose 
 test("这次更新的新东西: every link opens a real page, and 知道了 hides the card", () => {
   const context = loadPageContext();
   const items = JSON.parse(JSON.stringify(vm.runInContext("WHATS_NEW", context)));
-  const views = Object.keys(JSON.parse(JSON.stringify(vm.runInContext("VIEW_TITLES", context))));
+  // "recipes" is a tab of 咒语库 that openView knows by name.
+  const views = [...Object.keys(JSON.parse(JSON.stringify(vm.runInContext("VIEW_TITLES", context)))), "recipes"];
   for (const item of items.filter((entry) => entry.view !== null)) {
     assert.ok(views.includes(item.view), `unknown page ${item.view}`);
     assert.ok(item.selector.length > 0, item.title);
