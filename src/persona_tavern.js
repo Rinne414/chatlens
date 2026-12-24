@@ -20,7 +20,7 @@ const sceneExample = (scene) => [
 
 // A real person's card goes to another program: what would find them stays out.
 const FINDS_THEM = /github|账号|帳號|QQ ?[号號]|微信|手机号|手機號|电话|電話|住在|住址/iu;
-const forPlay = (words) => (withoutAdult(words).match(/[^，。；\n]*[，。；\n]?/gu) ?? []).filter((clause) => !FINDS_THEM.test(clause)).join("").trim();
+const forPlay = (words) => (withoutAdult(words).match(/[^，。；\n]*[，。；\n]?/gu) ?? []).filter((clause) => !FINDS_THEM.test(clause)).join("").trim().replace(/[，；]$/u, "。");
 // Nothing is said about a person whose own name is adult.
 const named = (label, words) => (isAdultTalk(label) || forPlay(words) === "" ? null : `${label}：${forPlay(words)}`);
 

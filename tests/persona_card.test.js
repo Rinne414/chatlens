@@ -218,7 +218,7 @@ test("the card's writer hears every batch in turn, and its prompt stays a size a
 test("what an AI writes about the sex life of a real person, or where to find them, does not get into the card", () => {
   const card = {
     portrait: "说话冲，爱开黄腔，讲模型时很直白。GitHub 是 anna-x，机器是 3090。", voice: { tone: "冲", sentences: "短" },
-    humor: [{ kind: "拿色图开玩笑" }, { kind: "自嘲" }], attitudes: [{ toward: "鲍勃", how: "肯教他，也爱跟他开黄腔" }, { toward: "鲍里斯", how: "爱跟他开黄腔，也肯教他" }, { toward: "幼女控", how: "很随便" }, { toward: "小绿", how: "接荤话，回「插插你的」" }], stances: [{ topic: "模型", view: "只用本地的" }, { topic: "色图", view: "越多越好" }], interests: [], facts: [] };
+    humor: [{ kind: "拿色图开玩笑" }, { kind: "自嘲" }], attitudes: [{ toward: "鲍勃", how: "肯教他，也爱跟他开黄腔" }, { toward: "鲍里斯", how: "爱跟他开黄腔，也肯教他" }, { toward: "卡尔", how: "夸他勤快，丢 GitHub 链接" }, { toward: "幼女控", how: "很随便" }, { toward: "小绿", how: "接荤话，回「插插你的」" }], stances: [{ topic: "模型", view: "只用本地的" }, { topic: "色图", view: "越多越好" }], interests: [], facts: [] };
   const role = cleanRole({
     reactions: [{ when: "别人聊到色色的话题", how: "接一句更露骨的" }, { when: "别人炫耀", how: "先酸一句，往性上拐" }],
     examples: [], greetings: [], cues: [{ id: "stances1", keys: ["本地"] }, { id: "stances2", keys: ["图片"] }],
@@ -226,7 +226,7 @@ test("what an AI writes about the sex life of a real person, or where to find th
   const { description } = tavernCard({ name: "安娜", card, role, rules: ["不加句号"], builtAt: NOW }).data;
   assert.match(description, /打字聊天。说话冲，讲模型时很直白。机器是 3090。\n/u);
   assert.doesNotMatch(description, /幼女|小绿|鲍里斯/u);
-  assert.match(description, /- 冲\n- 短\n- 不加句号\n- 开玩笑：自嘲\n- 对鲍勃：肯教他。\n/u);
+  assert.match(description, /- 冲\n- 短\n- 不加句号\n- 开玩笑：自嘲\n- 对鲍勃：肯教他。\n- 对卡尔：夸他勤快。\n/u);
   assert.deepEqual(role.reactions, [{ when: "别人炫耀", how: "先酸一句。" }]);
   assert.deepEqual(role.notes.map((note) => note.text), ["模型：只用本地的"]);
 });

@@ -151,7 +151,7 @@ const personaTest = (test) => {
     el("p", {},
       el("strong", {}, "盲测"), `　拿 ${test.asked} 段写卡时没给 AI 看过的聊天，让 AI 只照这张卡接话，再让另一次 AI 分辨哪句是真人发的：认出了 `,
       el("strong", {}, `${test.spotted} / ${test.asked}`), " 句。",
-      el("span", { class: "kb-meta" }, "认出一半左右说明真假难分；全认出来说明这张卡还不像 TA。"),
+      el("span", { class: "kb-meta" }, "认出一半左右说明真假难分；全认出来说明这张卡还不像 TA。同一个人重新生成，结果也会差很多，只当参考。"),
       " ",
       el("button", {
         class: "linklike", type: "button", "aria-expanded": String(open),
